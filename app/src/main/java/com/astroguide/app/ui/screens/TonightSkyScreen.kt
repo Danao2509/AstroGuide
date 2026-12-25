@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,6 +43,8 @@ fun TonightSkyScreen() {
     var message by remember { mutableStateOf<String?>(null) }
     var selectedInstant by remember { mutableStateOf(Instant.now()) }
     var liveMode by remember { mutableStateOf(true) }
+    var skySection by remember { mutableStateOf("Vue d’ensemble") }
+    val skySections = listOf("Vue d’ensemble", "Planétarium", "Étoiles", "Planètes", "Ciel profond", "Visibilité", "Lune", "Événements")
 
     LaunchedEffect(liveMode) {
         while (liveMode) {
@@ -86,7 +89,11 @@ fun TonightSkyScreen() {
     val timeLabel = localDateTime.format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH))
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Ciel en direct", style = MaterialTheme.typography.headlineMedium)
+        Text("Explorer le ciel", style = MaterialTheme.typography.headlineMedium)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            skySections.forEach { section -> FilterChip(selected = skySection == section, onClick = { skySection = section }, label = { Text(section) }) }
+        }
+        Text("Ciel en direct", style = MaterialTheme.typography.titleMedium)
         Text(locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
@@ -113,7 +120,7 @@ fun TonightSkyScreen() {
         if (!liveMode) TextButton(onClick = { liveMode = true; selectedInstant = Instant.now() }) { Text("Revenir à maintenant") }
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        if (skySection == "Vue d’ensemble" || skySection == "Lune") Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("LA LUNE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                 Text(moon.phaseName, style = MaterialTheme.typography.titleLarge)
@@ -123,9 +130,9 @@ fun TonightSkyScreen() {
             }
         }
 
-        Text("Meilleures cibles du moment", style = MaterialTheme.typography.titleLarge)
+        if (skySection == "Vue d’ensemble" || skySection == "Visibilité" || skySection == "Ciel profond") Text("Meilleures cibles du moment", style = MaterialTheme.typography.titleLarge)
         Text("Objets à plus de 25° au-dessus de l'horizon, classés par hauteur.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (bestTargets.isEmpty()) {
+        if (skySection == "Vue d’ensemble" || skySection == "Visibilité" || skySection == "Ciel profond") if (bestTargets.isEmpty()) {
             Text("Aucun objet Messier du catalogue n'atteint actuellement 25° de hauteur.")
         } else {
             bestTargets.forEach { (obj, altitude) ->
@@ -141,9 +148,9 @@ fun TonightSkyScreen() {
             }
         }
 
-        Text("Planètes", style = MaterialTheme.typography.titleLarge)
+        if (skySection == "Vue d’ensemble" || skySection == "Planètes") Text("Planètes", style = MaterialTheme.typography.titleLarge)
         Text("Positions géocentriques calculées pour la date et l'heure choisies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (skySection == "Vue d’ensemble" || skySection == "Planètes") Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             planets.forEach { planet ->
                 Card {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -166,8 +173,8 @@ fun TonightSkyScreen() {
             }
         }
 
-        Text("Objets du ciel profond au-dessus de l'horizon : " + visible.size, style = MaterialTheme.typography.titleLarge)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (skySection == "Vue d’ensemble" || skySection == "Ciel profond" || skySection == "Visibilité") Text("Objets du ciel profond au-dessus de l'horizon : " + visible.size, style = MaterialTheme.typography.titleLarge)
+        if (skySection == "Vue d’ensemble" || skySection == "Ciel profond" || skySection == "Visibilité") Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             visible.forEach { pair ->
                 val obj = pair.first
                 val altitude = pair.second
@@ -179,6 +186,18 @@ fun TonightSkyScreen() {
                         }
                         Text(String.format(Locale.FRENCH, "%.1f°", altitude), style = MaterialTheme.typography.titleLarge)
                     }
+                }
+            }
+        }
+        if (skySection == "Planétarium" || skySection == "Étoiles" || skySection == "Événements") {
+            Card {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(when (skySection) { "Planétarium" -> "PLANÉTARIUM INTERACTIF"; "Étoiles" -> "ÉTOILES ET CONSTELLATIONS"; else -> "ÉVÉNEMENTS ASTRONOMIQUES" }, style = MaterialTheme.typography.titleMedium)
+                    Text(when (skySection) {
+                        "Planétarium" -> "Prochaine étape : carte du ciel orientée par les capteurs du téléphone, avec calibration, réglage manuel et mode nuit rouge."
+                        "Étoiles" -> "Le catalogue actuel est centré sur les objets Messier. Le catalogue d’étoiles et les tracés de constellations seront ajoutés ensuite."
+                        else -> "Le calendrier des conjonctions, éclipses, occultations et pluies de météores sera ajouté avec des éphémérides datées."
+                    }, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
