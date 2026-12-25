@@ -1,6 +1,8 @@
 package com.astroguide.app.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -112,7 +114,7 @@ fun ObservationAdvisorScreen() {
     val categories = listOf("Tout", "Amas ouverts", "Amas globulaires", "Nébuleuses", "Galaxies", "Autres objets")
     val filtered = recommendations.filter { selectedCategory == "Tout" || it.kind == selectedCategory }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text("Conseiller d'observation", style = MaterialTheme.typography.headlineMedium)
         Text("Ton Dobson Sky-Watcher Heritage 150P Virtuoso GTi", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
         Text("Newton 150/750 mm • f/5 • GoTo motorisé • oculaires 25 et 10 mm", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -183,8 +185,8 @@ fun ObservationAdvisorScreen() {
         }
         Text("${filtered.size} cible(s) visible(s) • ouverture ${apertureMm.toInt()} mm • magnitude limite théorique ${String.format(Locale.FRENCH, "%.1f", 2.0 + 5.0 * (ln(apertureMm / 10.0) / ln(10.0)))}", style = MaterialTheme.typography.bodySmall)
         if (filtered.isEmpty()) Text("Aucune cible de cette catégorie à plus de 15° de hauteur pour cet horaire.")
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filtered) { target ->
+        else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            filtered.forEach { target ->
                 Card {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
