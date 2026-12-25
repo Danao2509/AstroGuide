@@ -14,7 +14,7 @@ fun CatalogScreen() {
     val context = LocalContext.current\n    val objects = remember { CatalogSeed.load(context) }\n    var query by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf("Tout") }
     val types = listOf("Tout") + objects.map { it.type }.distinct().sorted()
-    val filtered = CatalogSeed.objects.filter {
+    val filtered = objects.filter {
         (selectedType == "Tout" || it.type == selectedType) &&
             (it.name.contains(query, true) || it.type.contains(query, true) ||
                 it.id.contains(query, true) || it.description.contains(query, true))
@@ -22,7 +22,7 @@ fun CatalogScreen() {
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Catalogue astronomique", style = MaterialTheme.typography.headlineMedium)
-        Text(CatalogSeed.objects.size.toString() + " objets du catalogue Messier", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(objects.size.toString() + " objets du catalogue Messier", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
