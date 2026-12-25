@@ -7,13 +7,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.astroguide.app.data.model.CatalogSeed
+import com.astroguide.app.data.model.CatalogSeed\nimport androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun CatalogScreen() {
-    var query by remember { mutableStateOf("") }
+    val context = LocalContext.current\n    val objects = remember { CatalogSeed.load(context) }\n    var query by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf("Tout") }
-    val types = listOf("Tout") + CatalogSeed.objects.map { it.type }.distinct().sorted()
+    val types = listOf("Tout") + objects.map { it.type }.distinct().sorted()
     val filtered = CatalogSeed.objects.filter {
         (selectedType == "Tout" || it.type == selectedType) &&
             (it.name.contains(query, true) || it.type.contains(query, true) ||
@@ -22,7 +22,7 @@ fun CatalogScreen() {
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Catalogue astronomique", style = MaterialTheme.typography.headlineMedium)
-        Text(CatalogSeed.objects.size.toString() + " objets • Messier et étoiles doubles", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(CatalogSeed.objects.size.toString() + " objets du catalogue Messier", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
