@@ -7,6 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
+import com.google.gson.JsonArray
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.GET
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,6 +28,18 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private interface NoaaKpApi {
+    @GET("products/noaa-planetary-k-index.json")
+    suspend fun planetaryKp(): JsonArray
+
+    companion object {
+        fun create(): NoaaKpApi = Retrofit.Builder()
+            .baseUrl("https://services.swpc.noaa.gov/")
+            .addConverterFactory(GsonConverterFactory.create())
+            .build().create(NoaaKpApi::class.java)
+    }
+}
 
 private data class ForecastHour(
     val time: String,
@@ -74,6 +91,26 @@ fun HomeScreen() {
     var selectedIndex by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var kpValue by remember { mutableStateOf<String?>(null) }
+    var kpLoading by remember { mutableStateOf(false) }
+
+    fun loadKp() {
+        scope.launch {
+            kpLoading = true
+            try {
+                val rows = withContext(Dispatchers.IO) { NoaaKpApi.create().planetaryKp() }
+                val latest = (1 until rows.size()).mapNotNull { index ->
+                    val row = rows[index].asJsonArray
+                    if (row.size() > 1) row[1].asString.toDoubleOrNull() else null
+                }.lastOrNull()
+                kpValue = latest?.let { String.format(Locale.FRENCH, "%.1f", it) }
+            } catch (_: Exception) {
+                kpValue = null
+            } finally {
+                kpLoading = false
+            }
+        }
+    }
 
     fun loadForecast(lat: Double, lon: Double) {
         scope.launch {
@@ -143,7 +180,10 @@ fun HomeScreen() {
         if (granted) requestLocation() else error = "Autorisation de localisation non accordée."
     }
 
-    LaunchedEffect(Unit) { loadForecast(latitude, longitude) }
+    LaunchedEffect(Unit) {
+        loadForecast(latitude, longitude)
+        loadKp()
+    }
 
     val selectedHour = forecast.getOrNull(selectedIndex)
     val score = selectedHour?.let { hour ->
@@ -166,14 +206,14 @@ fun HomeScreen() {
                     Text("🌌 MÉTÉO ASTRONOMIQUE", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                     Text("📍 " + locationLabel.removePrefix("Lieu : "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
-                Text((when { selectedHour == null -> "🌙"; (selectedHour.rain ?: 0) >= 50 -> "🌧️"; (selectedHour.clouds ?: 100) >= 75 -> "☁️☁️"; (selectedHour.clouds ?: 100) <= 15 -> "✨🌙"; else -> "☁️🌙" }) + "  " + quality.first, style = MaterialTheme.typography.titleLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n                        WeatherMetric("🌡️", "TEMPÉRATURE", selectedHour?.temperature?.let { String.format(Locale.FRENCH, "%.0f °C", it) } ?: "—", Modifier.weight(1f))\n                        WeatherMetric("💧", "HUMIDITÉ", selectedHour?.humidity?.let { "$it %" } ?: "—", Modifier.weight(1f))\n                    }\n                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n                        WeatherMetric("☁️", "NUAGES", selectedHour?.clouds?.let { "$it %" } ?: "—", Modifier.weight(1f))\n                        WeatherMetric("🧲", "INDICE KP", kpValue ?: if (kpLoading) "…" else "Indisponible", Modifier.weight(1f))\n                    }\n                }\n                Text((when { selectedHour == null -> "🌙"; (selectedHour.rain ?: 0) >= 50 -> "🌧️"; (selectedHour.clouds ?: 100) >= 75 -> "☁️☁️"; (selectedHour.clouds ?: 100) <= 15 -> "✨🌙"; else -> "☁️🌙" }) + "  " + quality.first, style = MaterialTheme.typography.titleLarge)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(selectedHour?.time ?: "En attente", style = MaterialTheme.typography.titleMedium)
                     Text(if (score >= 0) score.toString() + "/10" else "—/10", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 LinearProgressIndicator(progress = { if (score >= 0) score / 10f else 0f }, modifier = Modifier.fillMaxWidth())
                 Text(quality.second, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Note indicative : nuages 45 %, pluie 30 %, vent 15 %, humidité 10 %. Transparence et turbulence ne sont pas mesurées.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Note indicative : nuages 45 %, pluie 30 %, vent 15 %, humidité 10 %. Transparence et turbulence ne sont pas mesurées. KP : activité géomagnétique (échelle 0 à 9), pas un indice de qualité du ciel profond.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -181,7 +221,7 @@ fun HomeScreen() {
                         if (fine || coarse) requestLocation()
                         else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                     }) { Text("Utiliser ma position") }
-                    OutlinedButton(onClick = { loadForecast(latitude, longitude) }) { Text("Actualiser") }
+                    OutlinedButton(onClick = { loadForecast(latitude, longitude); loadKp() }) { Text("Actualiser") }
                 }
             }
         }
@@ -213,5 +253,15 @@ fun HomeScreen() {
             Text("Les prévisions apparaîtront ici dès que les données seront disponibles.")
         }
         Text("Données météo : Open-Meteo. La qualité d'observation est une estimation indicative.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun WeatherMetric(icon: String, label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("$icon  $label", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        }
     }
 }
