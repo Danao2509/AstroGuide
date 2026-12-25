@@ -164,15 +164,53 @@ fun ObservationAdvisorScreen() {
                 Text("Pour le ciel profond, une Lune peu éclairée favorise surtout les galaxies et nébuleuses faibles. La Lune elle-même s'observe bien avec 75× à 150× selon la turbulence.")
             }
         }
-        Text("PLANÈTES", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
-        planets.filter { it.altitudeDegrees > 10.0 }.forEach { planet ->
+        Text("PLANÈTES OBSERVABLES", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
+        Text("Visibilité calculée pour l’heure sélectionnée, ton lieu et les conditions météo saisies. Positions planétaires indicatives.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        planets.forEach { planet ->
+            val altitude = planet.altitudeDegrees
+            val weatherBlocked = cloud >= 85 || precipitation >= 60
+            val status = when {
+                altitude < 0.0 -> "Sous l’horizon"
+                weatherBlocked -> "Météo défavorable"
+                altitude < 15.0 -> "Très basse — observation difficile"
+                altitude < 25.0 -> "Observable avec difficulté"
+                else -> "Observable"
+            }
+            val preferred = when (planet.name) {
+                "Jupiter", "Saturne", "Mars" -> 150.0
+                "Vénus" -> 90.0
+                "Mercure" -> 75.0
+                else -> 120.0
+            }.coerceAtMost(apertureMm * 1.8)
+            val combinations = eyepieceList.flatMap { eyepiece ->
+                listOf(eyepiece to false, eyepiece to true)
+            }.mapNotNull { (eyepiece, barlow) ->
+                val magnification = focalMm / eyepiece * if (barlow) 2.0 else 1.0
+                if (magnification > apertureMm * 2.0) null
+                else Triple(eyepiece, barlow, magnification)
+            }
+            val recommended = combinations.minByOrNull { kotlin.math.abs(it.third - preferred) }
+            val ocularText = recommended?.let { choice ->
+                "\${choice.first.toInt()} mm\${if (choice.second) " + Barlow 2×" else ""} → \${choice.third.toInt()}×"
+            } ?: "Oculaire adapté non renseigné"
             Card {
-                Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text(planet.name, style = MaterialTheme.typography.titleSmall)
-                        Text("Conseil : ${if (planet.name == "Jupiter" || planet.name == "Saturne" || planet.name == "Mars") "100× à 180× selon la turbulence" else "50× à 100×"}", style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(planet.name, style = MaterialTheme.typography.titleMedium)
+                        Text("\${String.format(Locale.FRENCH, "%.0f", altitude)}°", style = MaterialTheme.typography.titleMedium)
                     }
-                    Text("${String.format(Locale.FRENCH, "%.0f", planet.altitudeDegrees)}°", style = MaterialTheme.typography.titleMedium)
+                    Text(status, color = when {
+                        altitude < 0.0 || weatherBlocked -> MaterialTheme.colorScheme.error
+                        altitude < 25.0 -> MaterialTheme.colorScheme.secondary
+                        else -> MaterialTheme.colorScheme.primary
+                    }, style = MaterialTheme.typography.labelLarge)
+                    if (altitude >= 0.0) {
+                        Text("Oculaire conseillé : $ocularText", style = MaterialTheme.typography.bodyMedium)
+                        Text("Cible indicative : \${preferred.toInt()}×. Commence moins fort si l’image tremble, puis augmente si elle reste nette.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("Elle n’est pas encore au-dessus de l’horizon à cette heure.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (weatherBlocked) Text("Les nuages ou le risque de pluie rendent l’observation peu favorable.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
