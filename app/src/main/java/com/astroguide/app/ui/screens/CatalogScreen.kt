@@ -7,11 +7,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.astroguide.app.data.model.CatalogSeed\nimport androidx.compose.ui.platform.LocalContext
+import com.astroguide.app.data.model.CatalogSeed
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun CatalogScreen() {
-    val context = LocalContext.current\n    val objects = remember { CatalogSeed.load(context) }\n    var query by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val objects = remember { CatalogSeed.load(context) }
+    var query by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf("Tout") }
     val types = listOf("Tout") + objects.map { it.type }.distinct().sorted()
     val filtered = objects.filter {
