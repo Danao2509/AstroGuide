@@ -5,8 +5,6 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -143,7 +141,7 @@ fun HomeScreen() {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("🌌 MÉTÉO ASTRONOMIQUE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                Text((when { (selectedHour?.rain ?: 0) >= 50 -> "🌧️"; (selectedHour?.clouds ?: 100) >= 75 -> "☁️☁️"; (forecast.firstOrNull()?.clouds ?: 100) >= 35 -> "☁️🌙"; (forecast.firstOrNull()?.clouds ?: 100) <= 15 -> "✨🌙"; else -> "🌙☁️" }) + "  " + quality.first, style = MaterialTheme.typography.titleLarge)
+                Text((when { selectedHour == null -> "🌙"; (selectedHour.rain ?: 0) >= 50 -> "🌧️"; (selectedHour.clouds ?: 100) >= 75 -> "☁️☁️"; (selectedHour.clouds ?: 100) <= 15 -> "✨🌙"; else -> "☁️🌙" }) + "  " + quality.first, style = MaterialTheme.typography.titleLarge)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(selectedHour?.time ?: "En attente", style = MaterialTheme.typography.titleMedium)
                     Text(if (score >= 0) score.toString() + "/10" else "—/10", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
@@ -173,24 +171,23 @@ fun HomeScreen() {
                 Text(forecast.last().time, style = MaterialTheme.typography.labelSmall)
             }
         }
-        Text("Prévisions heure par heure", style = MaterialTheme.typography.titleLarge)
-        if (forecast.isEmpty() && !loading) {
-            Text("Les prévisions apparaîtront ici dès que les données seront disponibles.")
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(forecast) { hour ->
-                    Card {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) {
-                                Text(hour.time, style = MaterialTheme.typography.titleMedium)
-                                Text("Nuages " + (hour.clouds?.toString() ?: "—") + " % • Humidité " + (hour.humidity?.toString() ?: "—") + " %", style = MaterialTheme.typography.bodySmall)
-                                Text("Vent " + (hour.wind?.let { String.format(Locale.FRENCH, "%.0f", it) } ?: "—") + " km/h • Pluie " + (hour.rain?.toString() ?: "—") + " %", style = MaterialTheme.typography.bodySmall)
-                            }
-                            Text(hour.temperature?.let { String.format(Locale.FRENCH, "%.0f°", it) } ?: "—", style = MaterialTheme.typography.titleLarge)
-                        }
+        Text("Météo à l'heure sélectionnée", style = MaterialTheme.typography.titleLarge)
+        if (selectedHour != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(selectedHour.time, style = MaterialTheme.typography.titleMedium)
+                        Text(selectedHour.temperature?.let { String.format(Locale.FRENCH, "%.0f°", it) } ?: "—", style = MaterialTheme.typography.headlineSmall)
                     }
+                    Text("Nuages : " + (selectedHour.clouds?.toString() ?: "—") + " %")
+                    Text("Humidité : " + (selectedHour.humidity?.toString() ?: "—") + " %")
+                    Text("Vent : " + (selectedHour.wind?.let { String.format(Locale.FRENCH, "%.0f", it) } ?: "—") + " km/h")
+                    Text("Risque de précipitations : " + (selectedHour.rain?.toString() ?: "—") + " %")
+                    Text("Déplace le curseur pour consulter une autre heure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        } else if (!loading) {
+            Text("Les prévisions apparaîtront ici dès que les données seront disponibles.")
         }
         Text("Données météo : Open-Meteo. La qualité d'observation est une estimation indicative.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
