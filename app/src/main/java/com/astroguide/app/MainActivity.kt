@@ -26,5 +26,5 @@ class MainActivity:ComponentActivity(){
   NavigationBarItem(selected==3,{selected=3},{Icon(Icons.Default.Explore,null)},label={Text("Conseil")})
   NavigationBarItem(selected==4,{selected=4},{Icon(Icons.Default.Book,null)},label={Text("Carnet")})
   NavigationBarItem(selected==5,{selected=5},{Icon(Icons.Default.Settings,null)},label={Text("Réglages")})
- }}){padding->Surface(Modifier.padding(padding)){when(selected){0->HomeScreen();1->TonightSkyScreen();2->CatalogScreen();3->ObservationAdvisorScreen();4->LogbookScreen();else->SettingsScreen(onThemeChanged)}}}
+ }}){padding->Surface(Modifier.padding(padding)){when(selected){0->HomeScreen(onStartSession={selected=6});1->TonightSkyScreen();2->CatalogScreen();3->ObservationAdvisorScreen();4->LogbookScreen();5->SettingsScreen(onThemeChanged);else->SessionPlannerScreen(onBack={selected=0})}}}
 }

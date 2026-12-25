@@ -1,0 +1,163 @@
+package com.astroguide.app.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.astroguide.app.data.local.AstroDatabase
+import com.astroguide.app.data.local.ObservationEntity
+import com.astroguide.app.data.model.CatalogSeed
+import com.astroguide.app.data.remote.OpenMeteoApi
+import com.astroguide.app.domain.AstroCalculator
+import com.astroguide.app.domain.MoonCalculator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.max
+
+private data class SessionTarget(
+    val id: String,
+    val name: String,
+    val type: String,
+    val magnitude: Double,
+    val altitude: Double,
+    val score: Int,
+    val eyepiece: String,
+    val magnification: Int,
+    val difficulty: String
+)
+
+@Composable
+fun SessionPlannerScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("astroguide_location", android.content.Context.MODE_PRIVATE) }
+    val latitude = prefs.getFloat("latitude", 48.99f).toDouble()
+    val longitude = prefs.getFloat("longitude", 2.10f).toDouble()
+    val place = prefs.getString("label", "Localisation non définie") ?: "Localisation non définie"
+    val catalog = remember { CatalogSeed.load(context) }
+    val dao = remember { AstroDatabase.get(context).astroDao() }
+    var clouds by remember { mutableIntStateOf(-1) }
+    var humidity by remember { mutableIntStateOf(-1) }
+    var weatherLoading by remember { mutableStateOf(true) }
+    var weatherMessage by remember { mutableStateOf("Analyse météo en cours…") }
+    var savedMessage by remember { mutableStateOf<String?>(null) }
+    var savedIds by remember { mutableStateOf(setOf<String>()) }
+    val now = remember { Instant.now() }
+    val moon = remember { MoonCalculator.calculate(now) }
+    val zone = remember { ZoneId.systemDefault() }
+
+    LaunchedEffect(Unit) {
+        try {
+            val response = withContext(Dispatchers.IO) { OpenMeteoApi.create().forecast(latitude, longitude) }
+            val hourly = response.hourly
+            val index = hourly?.time?.indexOfFirst { runCatching { LocalDateTime.parse(it).isAfter(LocalDateTime.now().minusMinutes(30)) }.getOrDefault(false) } ?: -1
+            if (hourly != null && index >= 0) {
+                clouds = hourly.cloud_cover.getOrNull(index) ?: -1
+                humidity = hourly.relative_humidity_2m.getOrNull(index) ?: -1
+                weatherMessage = "Prévision horaire pour le début de soirée."
+            } else weatherMessage = "Prévisions horaires indisponibles."
+        } catch (_: Exception) {
+            weatherMessage = "Météo indisponible : classement astronomique indicatif."
+        } finally {
+            weatherLoading = false
+        }
+    }
+
+    val targets = remember(catalog, clouds, moon.illuminationPercent) {
+        catalog.mapNotNull { obj ->
+            val altitude = AstroCalculator.altitudeDegrees(obj.rightAscensionHours, obj.declinationDegrees, latitude, longitude, now)
+            if (altitude < 20.0 || obj.magnitude > 10.5) return@mapNotNull null
+            val isGalaxy = obj.type.contains("Galaxie", true)
+            val isNebula = obj.type.contains("Nébuleuse", true)
+            val moonPenalty = if (isGalaxy || isNebula) moon.illuminationPercent * 0.035 else moon.illuminationPercent * 0.008
+            val weatherPenalty = if (clouds >= 0) clouds * 0.045 else 0.0
+            val altitudePoints = (altitude / 9.0).coerceIn(0.0, 10.0)
+            val magnitudePoints = (10.0 - obj.magnitude).coerceIn(0.0, 10.0) * 0.55
+            val score = (altitudePoints + magnitudePoints - moonPenalty - weatherPenalty).toInt().coerceIn(0, 10)
+            val (eyepiece, magnification) = when {
+                obj.type.contains("Amas ouvert", true) -> "25 mm" to 30
+                obj.type.contains("Amas globulaire", true) -> "10 mm" to 75
+                obj.type.contains("Nébuleuse planétaire", true) -> "10 mm" to 75
+                obj.type.contains("Galaxie", true) -> "25 mm" to 30
+                else -> "25 mm" to 30
+            }
+            val difficulty = when {
+                obj.magnitude <= 6.0 -> "Facile"
+                obj.magnitude <= 8.0 -> "Intermédiaire"
+                else -> "Difficile"
+            }
+            SessionTarget(obj.id, obj.name, obj.type, obj.magnitude, altitude, score, eyepiece, magnification, difficulty)
+        }.sortedWith(compareByDescending<SessionTarget> { it.score }.thenByDescending { it.altitude }).take(15)
+    }
+
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Ma soirée d’observation", style = MaterialTheme.typography.headlineSmall)
+            TextButton(onClick = onBack) { Text("Retour") }
+        }
+        Text("📍 $place", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        Card {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("MÉTÉO ET LUNE", style = MaterialTheme.typography.labelLarge)
+                Text(if (weatherLoading) "Analyse météo…" else if (clouds >= 0) "Nuages : $clouds % • Humidité : ${if (humidity >= 0) "$humidity %" else "—"}" else weatherMessage)
+                Text("Lune : ${moon.phaseName} • ${moon.illuminationPercent} % éclairée")
+                Text(weatherMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("Cibles conseillées", style = MaterialTheme.typography.titleLarge)
+        Text("Objets Messier au-dessus de 20°, triés selon hauteur, magnitude, météo et gêne lunaire. Estimation indicative.", style = MaterialTheme.typography.bodySmall)
+        if (targets.isEmpty()) {
+            Text("Aucune cible ne répond aux critères à cet instant. Essaie plus tard dans la soirée.")
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(targets, key = { it.id }) { target ->
+                    Card {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("${target.id} • ${target.name}", style = MaterialTheme.typography.titleMedium)
+                                    Text("${target.type} • mag. ${target.magnitude}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text("${target.score}/10", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Text("Hauteur : ${String.format(Locale.FRENCH, "%.1f", target.altitude)}° • ${target.difficulty}")
+                            Text("Commence avec ${target.eyepiece} (${target.magnification}×).")
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        dao.insertObservation(
+                                            ObservationEntity(
+                                                objectName = target.id + " • " + target.name,
+                                                observedAt = LocalDateTime.now().toString(),
+                                                location = place,
+                                                telescope = "Sky-Watcher Heritage 150P Virtuoso GTi",
+                                                eyepiece = target.eyepiece,
+                                                magnification = target.magnification.toString() + "×",
+                                                rating = 3,
+                                                comments = "Ajouté depuis Ma soirée. À confirmer après observation."
+                                            )
+                                        )
+                                        savedIds = savedIds + target.id
+                                        savedMessage = "${target.id} ajouté au carnet comme cible planifiée."
+                                    }
+                                },
+                                enabled = target.id !in savedIds
+                            ) { Text(if (target.id in savedIds) "Ajouté au carnet" else "Ajouter au carnet") }
+                        }
+                    }
+                }
+            }
+        }
+        savedMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
+    }
+}

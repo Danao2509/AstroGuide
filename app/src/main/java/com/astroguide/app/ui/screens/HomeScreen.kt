@@ -81,7 +81,7 @@ private fun observingQuality(hour: ForecastHour?): Pair<String, String> {
 }
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onStartSession: () -> Unit = {}) {
     val context = LocalContext.current
     val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }
     val scope = rememberCoroutineScope()
@@ -215,6 +215,9 @@ fun HomeScreen() {
     ) {
         Text("ASTROGUIDE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
         Text("Prépare ta prochaine nuit", style = MaterialTheme.typography.headlineMedium)
+        Button(onClick = onStartSession, modifier = Modifier.fillMaxWidth()) {
+            Text("🌠  Préparer ma soirée d’observation")
+        }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
