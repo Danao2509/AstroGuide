@@ -200,6 +200,12 @@ fun HomeScreen() {
         (((100-cloud)*0.45 + (100-rain)*0.30 + (100.0-wind*2.2).coerceIn(0.0,100.0)*0.15 + (100-humidity)*0.10)/10.0).toInt().coerceIn(0,10)
     } ?: -1
     val quality = observingQuality(selectedHour)
+    val deepSkyScore = selectedHour?.let { hour ->
+        val cloudQuality = (100 - (hour.clouds ?: 100)).toDouble()
+        val humidityQuality = (100 - (hour.humidity ?: 100)).toDouble()
+        val windQuality = (100.0 - (hour.wind ?: 40.0) * 2.0).coerceIn(0.0, 100.0)
+        ((cloudQuality * 0.60 + humidityQuality * 0.15 + windQuality * 0.25) / 10.0).toInt().coerceIn(0, 10)
+    } ?: -1
     Column(
         Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -235,37 +241,12 @@ fun HomeScreen() {
                         WeatherMetric("🧲", "INDICE KP", kpValue ?: if (kpLoading) "…" else "Indisponible", Modifier.weight(1f))
                     }
                 }
-                val statusColor = when {
-                    score < 0 -> MaterialTheme.colorScheme.outline
-                    score >= 7 -> androidx.compose.ui.graphics.Color(0xFF2EAD68)
-                    score >= 4 -> androidx.compose.ui.graphics.Color(0xFFE0A52B)
-                    else -> androidx.compose.ui.graphics.Color(0xFFE05252)
-                }
-                val statusLabel = when {
-                    score < 0 -> "ÉVALUATION EN ATTENTE"
-                    score >= 7 -> "OBSERVATION FAVORABLE"
-                    score >= 4 -> "OBSERVATION POSSIBLE AVEC RÉSERVES"
-                    else -> "OBSERVATION DÉCONSEILLÉE"
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = statusColor.copy(alpha = 0.14f))) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Box(Modifier.size(14.dp).background(statusColor, androidx.compose.foundation.shape.CircleShape))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(statusLabel, style = MaterialTheme.typography.labelLarge, color = statusColor)
-                            Text(if (score >= 0) "Résumé basé sur les conditions météo de l'heure sélectionnée." else "En attente des prévisions météo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(if (score >= 0) "$score/10" else "—", style = MaterialTheme.typography.titleLarge, color = statusColor)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WeatherMetric("⭐", "NOTE MÉTÉO", if (score >= 0) "$score/10" else "—", Modifier.weight(1f))
+                        WeatherMetric("🌌", "QUALITÉ CIEL PROFOND", if (deepSkyScore >= 0) "$deepSkyScore/10" else "—", Modifier.weight(1f))
                     }
                 }
-                Text((when { selectedHour == null -> "🌙"; (selectedHour.rain ?: 0) >= 50 -> "🌧️"; (selectedHour.clouds ?: 100) >= 75 -> "☁️☁️"; (selectedHour.clouds ?: 100) <= 15 -> "✨🌙"; else -> "☁️🌙" }) + "  " + quality.first, style = MaterialTheme.typography.titleLarge)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(selectedHour?.time ?: "En attente", style = MaterialTheme.typography.titleMedium)
-                    Text(if (score >= 0) score.toString() + "/10" else "—/10", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                }
-                LinearProgressIndicator(progress = { if (score >= 0) score / 10f else 0f }, modifier = Modifier.fillMaxWidth())
-                Text(quality.second, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Note indicative : nuages 45 %, pluie 30 %, vent 15 %, humidité 10 %. Transparence et turbulence ne sont pas mesurées. KP : activité géomagnétique (échelle 0 à 9), pas un indice de qualité du ciel profond.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
             }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
