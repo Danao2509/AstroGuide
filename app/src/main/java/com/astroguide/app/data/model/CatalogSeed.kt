@@ -14,7 +14,7 @@ object CatalogSeed {
                     val magnitude = columns[8].trim().replace(",", ".").toDoubleOrNull() ?: return@mapNotNull null
                     val ra = parseRightAscension(columns[10]) ?: return@mapNotNull null
                     val dec = parseDeclination(columns[11]) ?: return@mapNotNull null
-                    val commonName = columns[2].trim().trim(''', '"')
+                    val commonName = columns[2].trim().removeSurrounding("'").removeSurrounding("\"")
                     val ngc = columns[1].trim()
                     val constellation = columns[7].trim()
                     val rawType = columns[5].lowercase(Locale.ROOT)
