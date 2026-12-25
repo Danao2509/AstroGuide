@@ -9,6 +9,8 @@ Application Android d'astronomie amateur construite avec Kotlin et Jetpack Compo
 - Ciel : calcul de l'altitude des objets Messier et des planètes pour la date, l'heure et le lieu choisis.
 - Lune : phase, âge lunaire, pourcentage d'illumination et dates estimées des prochaines nouvelles et pleines lunes.
 - Préparation de soirée : sélection des objets Messier à plus de 25° de hauteur, classés selon leur altitude.
+- Conseiller d'observation : recommandations selon le diamètre et la focale du télescope, les oculaires disponibles, la hauteur des objets, la magnitude, la météo Open-Meteo et l'éclairement lunaire.
+- Grossissement calculé à partir de la focale de l'instrument et des oculaires saisis.
 - Sélecteurs de date et d'heure pour préparer une observation future.
 - Catalogue Messier complet (110 entrées), recherche et filtres par catégorie.
 - Carnet d'observation hors-ligne : objet, date, lieu, instrument, oculaire, grossissement, note et commentaires.
