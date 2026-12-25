@@ -8,6 +8,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
+import com.astroguide.app.notifications.ObservationReminderWorker
 import com.astroguide.app.data.local.AstroDatabase
 import com.astroguide.app.data.local.ObservationEntity
 import com.astroguide.app.data.model.CatalogSeed
@@ -53,6 +57,7 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
     var weatherMessage by remember { mutableStateOf("Analyse météo en cours…") }
     var savedMessage by remember { mutableStateOf<String?>(null) }
     var savedIds by remember { mutableStateOf(setOf<String>()) }
+    var reminderMessage by remember { mutableStateOf<String?>(null) }
     val now = remember { Instant.now() }
     val moon = remember { MoonCalculator.calculate(now) }
     val zone = remember { ZoneId.systemDefault() }
@@ -141,6 +146,24 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
                 Text(weatherMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        Card {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("RAPPELS DE PRÉPARATION", style = MaterialTheme.typography.labelLarge)
+                Text("Programme une alerte avant ta session d’observation.")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                        scheduleObservationReminder(context, 60)
+                        reminderMessage = "Rappel programmé dans 1 heure."
+                    }) { Text("🔔 1 heure") }
+                    OutlinedButton(modifier = Modifier.weight(1f), onClick = {
+                        scheduleObservationReminder(context, 30)
+                        reminderMessage = "Rappel programmé dans 30 minutes."
+                    }) { Text("🔔 30 min") }
+                }
+                reminderMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                Text("Active les notifications AstroGuide dans Android. Les heures optimales astronomiques automatiques arriveront dans une prochaine version.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         Text("Cibles conseillées", style = MaterialTheme.typography.titleLarge)
         Text("Planètes et objets Messier visibles au-dessus de l’horizon, classés selon hauteur, éclat, météo et gêne lunaire. Ordre conseillé indicatif.", style = MaterialTheme.typography.bodySmall)
         if (targets.isEmpty()) {
@@ -187,4 +210,16 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
         }
         savedMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
     }
+}
+
+private fun scheduleObservationReminder(context: android.content.Context, minutes: Int) {
+    val request = OneTimeWorkRequestBuilder<ObservationReminderWorker>()
+        .setInitialDelay(minutes.toLong(), TimeUnit.MINUTES)
+        .addTag("astroguide-observation-reminder")
+        .build()
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        "astroguide-observation-reminder",
+        androidx.work.ExistingWorkPolicy.REPLACE,
+        request
+    )
 }
