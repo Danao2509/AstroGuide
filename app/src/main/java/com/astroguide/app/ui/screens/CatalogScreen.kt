@@ -1,4 +1,5 @@
 package com.astroguide.app.ui.screens
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -7,17 +8,62 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.astroguide.app.data.model.CatalogSeed
-@Composable fun CatalogScreen() {
- var query by remember { mutableStateOf("") }
- val filtered = CatalogSeed.objects.filter { it.name.contains(query, true) || it.type.contains(query, true) || it.id.contains(query, true) }
- Column(Modifier.fillMaxSize().padding(16.dp)) {
-  Text("Catalogue", style = MaterialTheme.typography.headlineMedium)
-  OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Rechercher un objet") }, singleLine = true)
-  Spacer(Modifier.height(10.dp))
-  LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(filtered) { obj -> Card { Column(Modifier.fillMaxWidth().padding(14.dp)) {
-   Text(obj.name, style = MaterialTheme.typography.titleMedium)
-   Text("${obj.id} • ${obj.type} • magnitude ${obj.magnitude}", color = MaterialTheme.colorScheme.secondary)
-   Text(obj.description)
-  } } } }
- }
+
+@Composable
+fun CatalogScreen() {
+    var query by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf("Tout") }
+    val types = listOf("Tout") + CatalogSeed.objects.map { it.type }.distinct().sorted()
+    val filtered = CatalogSeed.objects.filter {
+        (selectedType == "Tout" || it.type == selectedType) &&
+            (it.name.contains(query, true) || it.type.contains(query, true) ||
+                it.id.contains(query, true) || it.description.contains(query, true))
+    }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("Catalogue astronomique", style = MaterialTheme.typography.headlineMedium)
+        Text(CatalogSeed.objects.size.toString() + " objets • Messier et étoiles doubles", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Rechercher un objet") },
+            singleLine = true
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            types.take(3).forEach { type ->
+                FilterChip(selected = selectedType == type, onClick = { selectedType = type }, label = { Text(type) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            types.drop(3).forEach { type ->
+                FilterChip(selected = selectedType == type, onClick = { selectedType = type }, label = { Text(type) })
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        if (filtered.isEmpty()) {
+            Text("Aucun objet ne correspond à cette recherche.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(filtered) { obj ->
+                    Card {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(obj.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                obj.id + " • " + obj.type + " • magnitude " + obj.magnitude,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            Text(obj.description)
+                            Text(
+                                String.format(java.util.Locale.FRENCH, "AD %.3fh • Déc. %.2f°", obj.rightAscensionHours, obj.declinationDegrees),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
