@@ -161,7 +161,11 @@ fun ObservationAdvisorScreen() {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("LUNE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                 Text("${moon.phaseName} • ${moon.illuminationPercent} % éclairée")
-                Text("Pour le ciel profond, une Lune peu éclairée favorise surtout les galaxies et nébuleuses faibles. La Lune elle-même s'observe bien avec 75× à 150× selon la turbulence.")
+                Text("Observation de la Lune", style = MaterialTheme.typography.titleMedium)
+                Text("Avec ton 150/750 : commence à 75× avec le 10 mm pour repérer les mers et les grands reliefs. Passe à 150× avec le 10 mm et une Barlow 2× si l’image reste stable.")
+                Text("Oculaire conseillé : 10 mm → 75×. Détail supplémentaire : 10 mm + Barlow 2× → 150×. Le 25 mm → 30× donne une vue plus large du disque lunaire.")
+                Text("Observe surtout le terminateur, la frontière entre la partie éclairée et la partie sombre : les cratères et reliefs y ressortent mieux.")
+                Text("Pour le ciel profond, une Lune peu éclairée favorise surtout les galaxies et nébuleuses faibles. Quand elle est très éclairée, privilégie son observation et les étoiles doubles.")
             }
         }
         Text("PLANÈTES OBSERVABLES", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
