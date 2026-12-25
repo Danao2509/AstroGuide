@@ -31,7 +31,8 @@ import java.util.Locale
 fun TonightSkyScreen() {
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
-    val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }\n    val catalog = remember { CatalogSeed.load(context) }
+    val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }
+    val catalog = remember { CatalogSeed.load(context) }
     var latitude by remember { mutableDoubleStateOf(48.99) }
     var longitude by remember { mutableDoubleStateOf(2.10) }
     var locationLabel by remember { mutableStateOf("Position approximative en région parisienne") }
