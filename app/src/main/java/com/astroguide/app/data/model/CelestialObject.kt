@@ -1,0 +1,2 @@
+package com.astroguide.app.data.model
+data class CelestialObject(val id: String, val name: String, val type: String, val rightAscensionHours: Double, val declinationDegrees: Double, val magnitude: Double, val description: String)
