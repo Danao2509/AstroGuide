@@ -72,6 +72,7 @@ fun HomeScreen() {
     var longitude by remember { mutableDoubleStateOf(2.10) }
     var locationLabel by remember { mutableStateOf("Position approximative en région parisienne") }
     var forecast by remember { mutableStateOf<List<ForecastHour>>(emptyList()) }
+    var selectedIndex by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -82,6 +83,7 @@ fun HomeScreen() {
             try {
                 val response = withContext(Dispatchers.IO) { OpenMeteoApi.create().forecast(lat, lon) }
                 forecast = response.hourly?.toForecastHours().orEmpty()
+                selectedIndex = 0
                 if (forecast.isEmpty()) error = "Aucune prévision horaire reçue."
             } catch (_: Exception) {
                 error = "Météo indisponible. Vérifie ta connexion internet."
@@ -123,7 +125,15 @@ fun HomeScreen() {
 
     LaunchedEffect(Unit) { loadForecast(latitude, longitude) }
 
-    val quality = observingQuality(forecast.firstOrNull())
+    val selectedHour = forecast.getOrNull(selectedIndex)
+    val score = selectedHour?.let { hour ->
+        val cloud = hour.clouds ?: 100
+        val humidity = hour.humidity ?: 60
+        val wind = hour.wind ?: 20.0
+        val rain = hour.rain ?: 0
+        (((100-cloud)*0.45 + (100-rain)*0.30 + (100.0-wind*2.2).coerceIn(0.0,100.0)*0.15 + (100-humidity)*0.10)/10.0).toInt().coerceIn(0,10)
+    } ?: -1
+    val quality = observingQuality(selectedHour)
     Column(
         Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -133,8 +143,14 @@ fun HomeScreen() {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("🌌 MÉTÉO ASTRONOMIQUE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                Text((when { (forecast.firstOrNull()?.rain ?: 0) >= 50 -> "🌧️"; (forecast.firstOrNull()?.clouds ?: 100) >= 75 -> "☁️☁️"; (forecast.firstOrNull()?.clouds ?: 100) >= 35 -> "☁️🌙"; (forecast.firstOrNull()?.clouds ?: 100) <= 15 -> "✨🌙"; else -> "🌙☁️" }) + "  " + quality.first, style = MaterialTheme.typography.titleLarge)
+                Text((when { (selectedHour?.rain ?: 0) >= 50 -> "🌧️"; (selectedHour?.clouds ?: 100) >= 75 -> "☁️☁️"; (forecast.firstOrNull()?.clouds ?: 100) >= 35 -> "☁️🌙"; (forecast.firstOrNull()?.clouds ?: 100) <= 15 -> "✨🌙"; else -> "🌙☁️" }) + "  " + quality.first, style = MaterialTheme.typography.titleLarge)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(selectedHour?.time ?: "En attente", style = MaterialTheme.typography.titleMedium)
+                    Text(if (score >= 0) score.toString() + "/10" else "—/10", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                LinearProgressIndicator(progress = { if (score >= 0) score / 10f else 0f }, modifier = Modifier.fillMaxWidth())
                 Text(quality.second, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Note indicative : nuages 45 %, pluie 30 %, vent 15 %, humidité 10 %. Transparence et turbulence ne sont pas mesurées.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
@@ -149,6 +165,14 @@ fun HomeScreen() {
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Text("Frise météo — déplace le curseur heure par heure", style = MaterialTheme.typography.titleLarge)
+        if (forecast.isNotEmpty()) {
+            Slider(value = selectedIndex.toFloat(), onValueChange = { selectedIndex = it.toInt().coerceIn(0, forecast.lastIndex) }, valueRange = 0f..forecast.lastIndex.coerceAtLeast(1).toFloat(), steps = (forecast.size - 2).coerceAtLeast(0))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(forecast.first().time, style = MaterialTheme.typography.labelSmall)
+                Text(forecast.last().time, style = MaterialTheme.typography.labelSmall)
+            }
+        }
         Text("Prévisions heure par heure", style = MaterialTheme.typography.titleLarge)
         if (forecast.isEmpty() && !loading) {
             Text("Les prévisions apparaîtront ici dès que les données seront disponibles.")
