@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.astroguide.app.data.local.AstroDatabase
 import com.astroguide.app.data.local.ObservationEntity
+import com.astroguide.app.data.local.EquipmentEntity
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -21,6 +22,7 @@ fun LogbookScreen() {
     val context = LocalContext.current
     val dao = remember { AstroDatabase.get(context).astroDao() }
     val observations by dao.observeObservations().collectAsState(initial = emptyList())
+    val equipment by dao.observeEquipment().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
     var name by remember { mutableStateOf("") }
@@ -31,6 +33,9 @@ fun LogbookScreen() {
     var comment by remember { mutableStateOf("") }
     var rating by remember { mutableFloatStateOf(3f) }
     var message by remember { mutableStateOf<String?>(null) }
+    var equipmentName by remember { mutableStateOf("") }
+    var equipmentCategory by remember { mutableStateOf("Télescope") }
+    var equipmentDetails by remember { mutableStateOf("") }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -78,6 +83,38 @@ fun LogbookScreen() {
             modifier = Modifier.fillMaxWidth()
         ) { Text("Enregistrer l'observation") }
         message?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
+
+
+        HorizontalDivider()
+        Text("Mon matériel", style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(equipmentName, { equipmentName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nom du matériel") }, singleLine = true)
+        OutlinedTextField(equipmentCategory, { equipmentCategory = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Catégorie") }, singleLine = true)
+        OutlinedTextField(equipmentDetails, { equipmentDetails = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Détails (diamètre, focale, etc.)") }, minLines = 2)
+        Button(onClick = {
+            if (equipmentName.isBlank()) {
+                message = "Indique le nom du matériel."
+            } else {
+                scope.launch {
+                    dao.insertEquipment(EquipmentEntity(name = equipmentName.trim(), category = equipmentCategory.trim(), details = equipmentDetails.trim()))
+                    equipmentName = ""
+                    equipmentDetails = ""
+                    message = "Matériel enregistré."
+                }
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Ajouter au matériel") }
+        if (equipment.isEmpty()) {
+            Text("Aucun matériel enregistré.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            equipment.forEach { item ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        Text(item.category, color = MaterialTheme.colorScheme.secondary)
+                        if (item.details.isNotBlank()) Text(item.details)
+                    }
+                }
+            }
+        }
 
         HorizontalDivider()
         Text("Historique (" + observations.size + ")", style = MaterialTheme.typography.titleLarge)
