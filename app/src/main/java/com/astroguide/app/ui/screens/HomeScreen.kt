@@ -2,6 +2,7 @@ package com.astroguide.app.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.location.Geocoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -91,6 +92,27 @@ fun HomeScreen() {
         }
     }
 
+    fun loadPlaceName(lat: Double, lon: Double) {
+        scope.launch {
+            val place = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (!Geocoder.isPresent()) return@runCatching null
+                    @Suppress("DEPRECATION")
+                    val address = Geocoder(context, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull()
+                    val town = address?.locality ?: address?.subAdminArea ?: address?.subLocality
+                    val region = address?.adminArea
+                    when {
+                        town != null && region != null -> town + ", " + region
+                        town != null -> town
+                        region != null -> region
+                        else -> null
+                    }
+                }.getOrNull()
+            }
+            locationLabel = place?.let { "Lieu : " + it } ?: "Position GPS utilisée"
+        }
+    }
+
     fun requestLocation() {
         try {
             fusedLocation.getCurrentLocation(
@@ -100,7 +122,7 @@ fun HomeScreen() {
                 if (location != null) {
                     latitude = location.latitude
                     longitude = location.longitude
-                    locationLabel = "Position GPS utilisée"
+                    loadPlaceName(location.latitude, location.longitude)
                     loadForecast(location.latitude, location.longitude)
                 } else {
                     error = "Position GPS indisponible. Active la localisation du téléphone."
@@ -149,7 +171,7 @@ fun HomeScreen() {
                 LinearProgressIndicator(progress = { if (score >= 0) score / 10f else 0f }, modifier = Modifier.fillMaxWidth())
                 Text(quality.second, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Note indicative : nuages 45 %, pluie 30 %, vent 15 %, humidité 10 %. Transparence et turbulence ne sont pas mesurées.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("📍 " + locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
