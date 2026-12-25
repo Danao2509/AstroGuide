@@ -162,7 +162,10 @@ fun HomeScreen() {
         Text("Prépare ta prochaine nuit", style = MaterialTheme.typography.headlineMedium)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("🌌 MÉTÉO ASTRONOMIQUE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("🌌 MÉTÉO ASTRONOMIQUE", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                    Text("📍 " + locationLabel.removePrefix("Lieu : "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
                 Text((when { selectedHour == null -> "🌙"; (selectedHour.rain ?: 0) >= 50 -> "🌧️"; (selectedHour.clouds ?: 100) >= 75 -> "☁️☁️"; (selectedHour.clouds ?: 100) <= 15 -> "✨🌙"; else -> "☁️🌙" }) + "  " + quality.first, style = MaterialTheme.typography.titleLarge)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(selectedHour?.time ?: "En attente", style = MaterialTheme.typography.titleMedium)
@@ -171,7 +174,6 @@ fun HomeScreen() {
                 LinearProgressIndicator(progress = { if (score >= 0) score / 10f else 0f }, modifier = Modifier.fillMaxWidth())
                 Text(quality.second, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Note indicative : nuages 45 %, pluie 30 %, vent 15 %, humidité 10 %. Transparence et turbulence ne sont pas mesurées.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("📍 " + locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -193,7 +195,6 @@ fun HomeScreen() {
                 Text(forecast.last().time, style = MaterialTheme.typography.labelSmall)
             }
         }
-        Text("Météo à l'heure sélectionnée", style = MaterialTheme.typography.titleLarge)
         if (selectedHour != null) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
