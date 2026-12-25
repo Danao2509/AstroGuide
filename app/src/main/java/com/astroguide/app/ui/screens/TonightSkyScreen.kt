@@ -31,7 +31,7 @@ import java.util.Locale
 fun TonightSkyScreen() {
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
-    val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }
+    val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }\n    val catalog = remember { CatalogSeed.load(context) }
     var latitude by remember { mutableDoubleStateOf(48.99) }
     var longitude by remember { mutableDoubleStateOf(2.10) }
     var locationLabel by remember { mutableStateOf("Position approximative en région parisienne") }
@@ -70,7 +70,7 @@ fun TonightSkyScreen() {
     }
 
     val visible = remember(latitude, longitude, selectedInstant) {
-        AstroCalculator.visibleObjects(CatalogSeed.objects, latitude, longitude, selectedInstant)
+        AstroCalculator.visibleObjects(catalog, latitude, longitude, selectedInstant)
     }
     val planets = remember(latitude, longitude, selectedInstant) {
         PlanetCalculator.positions(selectedInstant, latitude, longitude)
