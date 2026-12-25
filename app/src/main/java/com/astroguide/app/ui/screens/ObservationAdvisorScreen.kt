@@ -34,7 +34,7 @@ fun ObservationAdvisorScreen() {
     val scope = rememberCoroutineScope()
     var aperture by remember { mutableStateOf("150") }
     var focalLength by remember { mutableStateOf("750") }
-    var eyepieces by remember { mutableStateOf("25, 10, 6") }
+    var eyepieces by remember { mutableStateOf("25, 10") }
     var latitude by remember { mutableStateOf("48.99") }
     var longitude by remember { mutableStateOf("2.10") }
     var clouds by remember { mutableStateOf("35") }
@@ -87,7 +87,8 @@ fun ObservationAdvisorScreen() {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Conseiller d'observation", style = MaterialTheme.typography.headlineMedium)
         Text("Les recommandations combinent ton instrument, les objets visibles, la météo saisie et la luminosité lunaire.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("MON TÉLESCOPE", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
+        Text("SKY-WATCHER HERITAGE 150P VIRTUOSO GTi", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
+        Text("Newton 150/750 mm • f/5 • oculaires fournis : 25 mm et 10 mm • monture GoTo motorisée", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(aperture, { aperture = it }, modifier = Modifier.weight(1f), label = { Text("Diamètre (mm)") }, singleLine = true)
             OutlinedTextField(focalLength, { focalLength = it }, modifier = Modifier.weight(1f), label = { Text("Focale (mm)") }, singleLine = true)
@@ -110,9 +111,10 @@ fun ObservationAdvisorScreen() {
                 try {
                     val response = withContext(Dispatchers.IO) { OpenMeteoApi.create().forecast(lat, lon) }
                     val hourly = response.hourly
+                    val forecastTimes = hourly?.time.orEmpty()
                     val nowLocal = LocalDateTime.now()
-                    val index = hourly?.time?.indices?.minByOrNull { i ->
-                        kotlin.math.abs(runCatching { java.time.Duration.between(nowLocal, LocalDateTime.parse(hourly.time[i])).toMinutes() }.getOrDefault(Long.MAX_VALUE))
+                    val index = forecastTimes.indices.minByOrNull { i ->
+                        kotlin.math.abs(runCatching { java.time.Duration.between(nowLocal, LocalDateTime.parse(forecastTimes[i])).toMinutes() }.getOrDefault(Long.MAX_VALUE))
                     }
                     if (hourly != null && index != null) {
                         clouds = hourly.cloud_cover.getOrNull(index)?.toString() ?: clouds
