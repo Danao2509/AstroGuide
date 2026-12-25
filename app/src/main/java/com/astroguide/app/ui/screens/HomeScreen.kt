@@ -132,8 +132,8 @@ fun HomeScreen() {
         Text("Prépare ta prochaine nuit", style = MaterialTheme.typography.headlineMedium)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("MÉTÉO ASTRONOMIQUE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                Text(quality.first, style = MaterialTheme.typography.titleLarge)
+                Text("🌌 MÉTÉO ASTRONOMIQUE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Text((when { (forecast.firstOrNull()?.rain ?: 0) >= 50 -> "🌧️"; (forecast.firstOrNull()?.clouds ?: 100) >= 75 -> "☁️☁️"; (forecast.firstOrNull()?.clouds ?: 100) >= 35 -> "☁️🌙"; (forecast.firstOrNull()?.clouds ?: 100) <= 15 -> "✨🌙"; else -> "🌙☁️" }) + "  " + quality.first, style = MaterialTheme.typography.titleLarge)
                 Text(quality.second, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
