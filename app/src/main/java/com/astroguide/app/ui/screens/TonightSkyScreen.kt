@@ -1,6 +1,8 @@
 package com.astroguide.app.ui.screens
 
 import android.Manifest
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.astroguide.app.data.model.CatalogSeed
 import com.astroguide.app.domain.AstroCalculator
+import com.astroguide.app.domain.PlanetCalculator
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -27,16 +30,18 @@ import java.util.Locale
 @Composable
 fun TonightSkyScreen() {
     val context = LocalContext.current
+    val zone = remember { ZoneId.systemDefault() }
     val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }
     var latitude by remember { mutableDoubleStateOf(48.99) }
     var longitude by remember { mutableDoubleStateOf(2.10) }
     var locationLabel by remember { mutableStateOf("Position approximative en région parisienne") }
     var message by remember { mutableStateOf<String?>(null) }
-    var now by remember { mutableStateOf(Instant.now()) }
+    var selectedInstant by remember { mutableStateOf(Instant.now()) }
+    var liveMode by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = Instant.now()
+    LaunchedEffect(liveMode) {
+        while (liveMode) {
+            selectedInstant = Instant.now()
             delay(60_000)
         }
     }
@@ -64,24 +69,73 @@ fun TonightSkyScreen() {
         ) requestLocation() else message = "Autorisation de localisation non accordée."
     }
 
-    val visible = remember(latitude, longitude, now) {
-        AstroCalculator.visibleObjects(CatalogSeed.objects, latitude, longitude, now)
+    val visible = remember(latitude, longitude, selectedInstant) {
+        AstroCalculator.visibleObjects(CatalogSeed.objects, latitude, longitude, selectedInstant)
     }
-    val localTime = DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH)
-        .withZone(ZoneId.systemDefault()).format(now)
+    val planets = remember(latitude, longitude, selectedInstant) {
+        PlanetCalculator.positions(selectedInstant, latitude, longitude)
+    }
+    val localDateTime = selectedInstant.atZone(zone).toLocalDateTime()
+    val dateLabel = localDateTime.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.FRENCH))
+    val timeLabel = localDateTime.format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH))
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Ciel en direct", style = MaterialTheme.typography.headlineMedium)
-        Text("Calcul des altitudes actualisé chaque minute • " + localTime, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = {
-            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (fine || coarse) requestLocation()
-            else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        }) { Text("Utiliser ma position GPS") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (fine || coarse) requestLocation()
+                else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }) { Text("GPS") }
+            OutlinedButton(onClick = {
+                val current = selectedInstant.atZone(zone).toLocalDateTime()
+                DatePickerDialog(context, { _, year, month, day ->
+                    liveMode = false
+                    selectedInstant = current.withYear(year).withMonth(month + 1).withDayOfMonth(day).atZone(zone).toInstant()
+                }, current.year, current.monthValue - 1, current.dayOfMonth).show()
+            }) { Text(dateLabel) }
+            OutlinedButton(onClick = {
+                val current = selectedInstant.atZone(zone).toLocalDateTime()
+                TimePickerDialog(context, { _, hour, minute ->
+                    liveMode = false
+                    selectedInstant = current.withHour(hour).withMinute(minute).withSecond(0).atZone(zone).toInstant()
+                }, current.hour, current.minute, true).show()
+            }) { Text(timeLabel) }
+        }
+        if (!liveMode) TextButton(onClick = { liveMode = true; selectedInstant = Instant.now() }) { Text("Revenir à maintenant") }
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text("Objets au-dessus de l'horizon : " + visible.size, style = MaterialTheme.typography.titleMedium)
+
+        Text("Planètes", style = MaterialTheme.typography.titleLarge)
+        Text("Positions géocentriques calculées pour la date et l'heure choisies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(
+            modifier = Modifier.heightIn(max = 300.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(planets) { planet ->
+                Card {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text(planet.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                String.format(Locale.FRENCH, "AD %.1f° • Déc. %.1f° • mag. %.1f", planet.rightAscensionHours * 15.0, planet.declinationDegrees, planet.magnitude),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            String.format(Locale.FRENCH, "%.1f°", planet.altitudeDegrees) +
+                                if (planet.altitudeDegrees > 0) " • visible" else " • sous horizon",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (planet.altitudeDegrees > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        Text("Objets du ciel profond au-dessus de l'horizon : " + visible.size, style = MaterialTheme.typography.titleLarge)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visible) { pair ->
                 val obj = pair.first
@@ -97,6 +151,6 @@ fun TonightSkyScreen() {
                 }
             }
         }
-        Text("Les positions affichées concernent les objets du catalogue. Les planètes ne sont pas encore incluses.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Éphémérides planétaires simplifiées : positions indicatives, non destinées au pointage précis. Les objets Messier proviennent du catalogue local.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
