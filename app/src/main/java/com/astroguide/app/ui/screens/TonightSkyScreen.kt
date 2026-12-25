@@ -94,7 +94,7 @@ fun TonightSkyScreen() {
                 val current = selectedInstant.atZone(zone).toLocalDateTime()
                 DatePickerDialog(context, { _, year, month, day ->
                     liveMode = false
-                    selectedInstant = current.withYear(year).withMonth(month + 1).withDayOfMonth(day).atZone(zone).toInstant()
+                    selectedInstant = java.time.LocalDate.of(year, month + 1, day).atTime(current.toLocalTime()).atZone(zone).toInstant()
                 }, current.year, current.monthValue - 1, current.dayOfMonth).show()
             }) { Text(dateLabel) }
             OutlinedButton(onClick = {
