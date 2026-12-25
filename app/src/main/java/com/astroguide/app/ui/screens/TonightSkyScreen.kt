@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -83,7 +85,7 @@ fun TonightSkyScreen() {
     val dateLabel = localDateTime.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.FRENCH))
     val timeLabel = localDateTime.format(DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH))
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Ciel en direct", style = MaterialTheme.typography.headlineMedium)
         Text(locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -141,11 +143,8 @@ fun TonightSkyScreen() {
 
         Text("Planètes", style = MaterialTheme.typography.titleLarge)
         Text("Positions géocentriques calculées pour la date et l'heure choisies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyColumn(
-            modifier = Modifier.heightIn(max = 300.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items(planets) { planet ->
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            planets.forEach { planet ->
                 Card {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
@@ -168,8 +167,8 @@ fun TonightSkyScreen() {
         }
 
         Text("Objets du ciel profond au-dessus de l'horizon : " + visible.size, style = MaterialTheme.typography.titleLarge)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(visible) { pair ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            visible.forEach { pair ->
                 val obj = pair.first
                 val altitude = pair.second
                 Card {
