@@ -87,7 +87,7 @@ fun HomeScreen() {
     val scope = rememberCoroutineScope()
     var latitude by remember { mutableDoubleStateOf(48.99) }
     var longitude by remember { mutableDoubleStateOf(2.10) }
-    var locationLabel by remember { mutableStateOf("Position approximative en région parisienne") }
+    var locationLabel by remember { mutableStateOf("Localisation non définie") }
     var forecast by remember { mutableStateOf<List<ForecastHour>>(emptyList()) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
@@ -217,7 +217,7 @@ fun HomeScreen() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("🌌 MÉTÉO ASTRONOMIQUE", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("📍 " + locationLabel.removePrefix("Lieu : "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("📍 " + locationLabel.removePrefix("Lieu : "), modifier = Modifier.widthIn(max = 170.dp), maxLines = 1, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         IconButton(onClick = { requestLocation() }, modifier = Modifier.size(36.dp)) {
                             Text("↻", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                         }
@@ -259,33 +259,16 @@ fun HomeScreen() {
                 Text(forecast.last().time, style = MaterialTheme.typography.labelSmall)
             }
         }
-        if (selectedHour != null) {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(selectedHour.time, style = MaterialTheme.typography.titleMedium)
-                        Text(selectedHour.temperature?.let { String.format(Locale.FRENCH, "%.0f°", it) } ?: "—", style = MaterialTheme.typography.headlineSmall)
-                    }
-                    Text("Nuages : " + (selectedHour.clouds?.toString() ?: "—") + " %")
-                    Text("Humidité : " + (selectedHour.humidity?.toString() ?: "—") + " %")
-                    Text("Vent : " + (selectedHour.wind?.let { String.format(Locale.FRENCH, "%.0f", it) } ?: "—") + " km/h")
-                    Text("Risque de précipitations : " + (selectedHour.rain?.toString() ?: "—") + " %")
-                    Text("Déplace le curseur pour consulter une autre heure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        } else if (!loading) {
-            Text("Les prévisions apparaîtront ici dès que les données seront disponibles.")
-        }
         Text("Données météo : Open-Meteo. La qualité d'observation est une estimation indicative.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun WeatherMetric(icon: String, label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("$icon  $label", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+    Card(modifier = modifier.height(88.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
+            Text("$icon  $label", maxLines = 1, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, maxLines = 1, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
