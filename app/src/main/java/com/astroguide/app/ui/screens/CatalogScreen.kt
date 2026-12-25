@@ -1,6 +1,8 @@
 package com.astroguide.app.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -34,7 +36,7 @@ fun CatalogScreen() {
             singleLine = true
         )
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             types.take(3).forEach { type ->
                 FilterChip(selected = selectedType == type, onClick = { selectedType = type }, label = { Text(type) })
             }
