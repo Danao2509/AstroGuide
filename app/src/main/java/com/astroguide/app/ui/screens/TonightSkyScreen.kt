@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.astroguide.app.data.model.CatalogSeed
 import com.astroguide.app.domain.AstroCalculator
 import com.astroguide.app.domain.PlanetCalculator
+import com.astroguide.app.domain.MoonCalculator
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -73,6 +74,8 @@ fun TonightSkyScreen() {
     val visible = remember(latitude, longitude, selectedInstant) {
         AstroCalculator.visibleObjects(catalog, latitude, longitude, selectedInstant)
     }
+    val moon = remember(selectedInstant) { MoonCalculator.calculate(selectedInstant) }
+    val bestTargets = remember(visible) { visible.filter { it.second >= 25.0 }.sortedByDescending { it.second }.take(12) }
     val planets = remember(latitude, longitude, selectedInstant) {
         PlanetCalculator.positions(selectedInstant, latitude, longitude)
     }
@@ -107,6 +110,34 @@ fun TonightSkyScreen() {
         }
         if (!liveMode) TextButton(onClick = { liveMode = true; selectedInstant = Instant.now() }) { Text("Revenir à maintenant") }
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("LA LUNE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Text(moon.phaseName, style = MaterialTheme.typography.titleLarge)
+                Text("Éclairage : ${moon.illuminationPercent} % • Âge : ${String.format(Locale.FRENCH, "%.1f", moon.ageDays)} jours")
+                Text("Prochaine Nouvelle Lune : ${moon.nextNewMoon.atZone(zone).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}", style = MaterialTheme.typography.bodySmall)
+                Text("Prochaine Pleine Lune : ${moon.nextFullMoon.atZone(zone).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Text("Meilleures cibles du moment", style = MaterialTheme.typography.titleLarge)
+        Text("Objets à plus de 25° au-dessus de l'horizon, classés par hauteur.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (bestTargets.isEmpty()) {
+            Text("Aucun objet Messier du catalogue n'atteint actuellement 25° de hauteur.")
+        } else {
+            bestTargets.forEach { (obj, altitude) ->
+                Card {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text(obj.name, style = MaterialTheme.typography.titleSmall)
+                            Text("${obj.id} • ${obj.type} • mag. ${obj.magnitude}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(String.format(Locale.FRENCH, "%.1f°", altitude), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        }
 
         Text("Planètes", style = MaterialTheme.typography.titleLarge)
         Text("Positions géocentriques calculées pour la date et l'heure choisies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
