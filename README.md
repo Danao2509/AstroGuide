@@ -2,19 +2,22 @@
 
 Application Android d'astronomie amateur construite avec Kotlin et Jetpack Compose.
 
-## Fonctionnalités de la première version
+## Fonctionnalités actuelles
 - Accueil avec prévisions météo horaires Open-Meteo (sans clé API).
-- Estimation indicative du potentiel d'observation selon la couverture nuageuse, le vent et la pluie.
-- Utilisation d'une position régionale de référence ou de la position GPS après autorisation.
-- Ciel en direct : calcul de l'altitude des objets du catalogue, actualisé chaque minute.
-- Catalogue de 18 objets célestes avec recherche.
-- Carnet d'observation hors-ligne avec date, lieu, instrument, oculaire, grossissement, note et commentaires.
+- Estimation indicative du potentiel d'observation à partir des nuages, du vent et de la probabilité de pluie.
+- Position régionale de référence ou position GPS après autorisation.
+- Ciel : calcul de l'altitude des objets Messier et des planètes pour la date, l'heure et le lieu choisis.
+- Sélecteurs de date et d'heure pour préparer une observation future.
+- Catalogue Messier complet (110 entrées), recherche et filtres par catégorie.
+- Carnet d'observation hors-ligne : objet, date, lieu, instrument, oculaire, grossissement, note et commentaires.
+- Inventaire local du matériel astronomique.
 
 ## Compilation de l'APK
 GitHub Actions compile un APK debug à chaque push sur `main` et sur lancement manuel. L'artefact s'appelle `AstroGuide-debug-apk` et contient `app-debug.apk`.
 
-## Limites connues
-Cette version constitue un socle de développement. Le catalogue est volontairement réduit et ne contient pas encore d'éphémérides planétaires. L'indice météo ne remplace pas une prévision spécialisée de transparence ou de seeing. Les objets affichés sont ceux du catalogue local uniquement. La gestion du matériel, les filtres par catégorie et les réglages de lieu restent à approfondir.
+## Précision et limites
+Les positions planétaires sont calculées avec des éléments orbitaux séculaires simplifiés. Elles conviennent à la préparation visuelle, mais pas au pointage de précision. Les coordonnées du catalogue sont des positions J2000 ; une précession/nutation plus complète et les corrections topocentriques restent à intégrer. L'indice météo est indicatif et ne remplace pas des données spécialisées de transparence, seeing ou extinction. Les prévisions météo ne garantissent pas la qualité réelle du ciel local.
 
-## Données météo
-Prévisions fournies par Open-Meteo. L'application utilise les coordonnées uniquement pour demander les prévisions météo et calculer la visibilité astronomique.
+## Sources et licences
+- Météo : [Open-Meteo](https://open-meteo.com/).
+- Catalogue Messier : données GeoJSON issues de [celestial_data](https://github.com/dieghernan/celestial_data), sous licence BSD 3-Clause. Le texte de licence et l'attribution sont inclus dans `app/src/main/assets/MESSIER_DATA_LICENSE.txt`.
