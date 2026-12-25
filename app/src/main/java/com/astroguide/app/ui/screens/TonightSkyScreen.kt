@@ -187,22 +187,37 @@ fun TonightSkyScreen() {
         Text("Positions géocentriques calculées pour la date et l'heure choisies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (skySection == "Vue d’ensemble" || skySection == "Planètes") Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             planets.forEach { planet ->
+                val altitude = planet.altitudeDegrees
+                val visibility = when {
+                    altitude < 0.0 -> "Sous l’horizon"
+                    altitude < 15.0 -> "Très basse — difficile à observer"
+                    altitude < 30.0 -> "Observable, mais basse"
+                    else -> "Bonne hauteur d’observation"
+                }
+                val ocularAdvice = when {
+                    altitude < 15.0 -> "Attends qu’elle monte davantage au-dessus de l’horizon."
+                    planet.name == "Jupiter" || planet.name == "Saturne" -> "Commence à 75× (oculaire 10 mm). Essaie 150× avec une Barlow 2× si l’image est stable."
+                    planet.name == "Mars" -> "Commence à 75×. Essaie 150× lorsque la planète est haute et que l’image reste nette."
+                    planet.name == "Vénus" -> "Commence à 75× ; utilise 150× si la turbulence atmosphérique reste faible."
+                    else -> "Utilise 30× pour la repérer, puis 75× si sa hauteur et la stabilité de l’image le permettent."
+                }
                 Card {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f)) {
-                            Text(planet.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                String.format(Locale.FRENCH, "AD %.1f° • Déc. %.1f° • mag. %.1f", planet.rightAscensionHours * 15.0, planet.declinationDegrees, planet.magnitude),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(planet.name, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    String.format(Locale.FRENCH, "AD %.1f° • Déc. %.1f° • mag. %.1f", planet.rightAscensionHours * 15.0, planet.declinationDegrees, planet.magnitude),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(String.format(Locale.FRENCH, "%.1f°", altitude), style = MaterialTheme.typography.titleMedium,
+                                color = if (altitude >= 30.0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
                         }
-                        Text(
-                            String.format(Locale.FRENCH, "%.1f°", planet.altitudeDegrees) +
-                                if (planet.altitudeDegrees > 0) " • visible" else " • sous horizon",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (planet.altitudeDegrees > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text(visibility, style = MaterialTheme.typography.labelLarge,
+                            color = if (altitude < 0.0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                        Text(ocularAdvice, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
