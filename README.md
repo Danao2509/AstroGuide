@@ -10,6 +10,8 @@ Application Android d'astronomie amateur construite avec Kotlin et Jetpack Compo
 - Sélecteurs de date et d'heure pour préparer une observation future.
 - Catalogue Messier complet (110 entrées), recherche et filtres par catégorie.
 - Carnet d'observation hors-ligne : objet, date, lieu, instrument, oculaire, grossissement, note et commentaires.
+- Calendrier des observations avec filtre par date.
+- Inventaire local du matériel astronomique.
 - Inventaire local du matériel astronomique.
 
 ## Compilation de l'APK
