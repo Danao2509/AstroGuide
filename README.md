@@ -14,7 +14,6 @@ Application Android d'astronomie amateur construite avec Kotlin et Jetpack Compo
 - Carnet d'observation hors-ligne : objet, date, lieu, instrument, oculaire, grossissement, note et commentaires.
 - Calendrier des observations avec filtre par date.
 - Inventaire local du matériel astronomique.
-- Inventaire local du matériel astronomique.
 
 ## Compilation de l'APK
 GitHub Actions compile un APK debug à chaque push sur `main` et sur lancement manuel. L'artefact s'appelle `AstroGuide-debug-apk` et contient `app-debug.apk`.
