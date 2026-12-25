@@ -85,9 +85,10 @@ fun HomeScreen() {
     val context = LocalContext.current
     val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }
     val scope = rememberCoroutineScope()
-    var latitude by remember { mutableDoubleStateOf(48.99) }
-    var longitude by remember { mutableDoubleStateOf(2.10) }
-    var locationLabel by remember { mutableStateOf("Localisation non définie") }
+    val locationPrefs = remember { context.getSharedPreferences("astroguide_location", android.content.Context.MODE_PRIVATE) }
+    var latitude by remember { mutableDoubleStateOf(locationPrefs.getFloat("latitude", 48.99f).toDouble()) }
+    var longitude by remember { mutableDoubleStateOf(locationPrefs.getFloat("longitude", 2.10f).toDouble()) }
+    var locationLabel by remember { mutableStateOf(locationPrefs.getString("label", "Localisation non définie") ?: "Localisation non définie") }
     var forecast by remember { mutableStateOf<List<ForecastHour>>(emptyList()) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
@@ -153,6 +154,7 @@ fun HomeScreen() {
                 }.getOrNull()
             }
             locationLabel = place?.let { "Lieu : " + it } ?: "Position GPS utilisée"
+            locationPrefs.edit().putString("label", locationLabel).apply()
         }
     }
 
@@ -165,6 +167,7 @@ fun HomeScreen() {
                 if (location != null) {
                     latitude = location.latitude
                     longitude = location.longitude
+                    locationPrefs.edit().putFloat("latitude", location.latitude.toFloat()).putFloat("longitude", location.longitude.toFloat()).apply()
                     loadPlaceName(location.latitude, location.longitude)
                     loadForecast(location.latitude, location.longitude)
                 } else {

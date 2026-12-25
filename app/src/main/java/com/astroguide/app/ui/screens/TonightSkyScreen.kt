@@ -42,9 +42,10 @@ fun TonightSkyScreen() {
     val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }
     val scope = rememberCoroutineScope()
     val catalog = remember { CatalogSeed.load(context) }
-    var latitude by remember { mutableDoubleStateOf(48.99) }
-    var longitude by remember { mutableDoubleStateOf(2.10) }
-    var locationLabel by remember { mutableStateOf("Position approximative en région parisienne") }
+    val locationPrefs = remember { context.getSharedPreferences("astroguide_location", android.content.Context.MODE_PRIVATE) }
+    var latitude by remember { mutableDoubleStateOf(locationPrefs.getFloat("latitude", 48.99f).toDouble()) }
+    var longitude by remember { mutableDoubleStateOf(locationPrefs.getFloat("longitude", 2.10f).toDouble()) }
+    var locationLabel by remember { mutableStateOf(locationPrefs.getString("label", "Localisation non définie") ?: "Localisation non définie") }
     var message by remember { mutableStateOf<String?>(null) }
     var selectedInstant by remember { mutableStateOf(Instant.now()) }
     var liveMode by remember { mutableStateOf(true) }
@@ -76,6 +77,7 @@ fun TonightSkyScreen() {
                 }.getOrNull()
             }
             locationLabel = place ?: "Position GPS utilisée"
+            locationPrefs.edit().putString("label", locationLabel).apply()
         }
     }
 
@@ -86,6 +88,7 @@ fun TonightSkyScreen() {
                     if (location != null) {
                         latitude = location.latitude
                         longitude = location.longitude
+                        locationPrefs.edit().putFloat("latitude", location.latitude.toFloat()).putFloat("longitude", location.longitude.toFloat()).apply()
                         loadPlaceName(location.latitude, location.longitude)
                         message = null
                     } else message = "Position GPS indisponible."
@@ -122,7 +125,7 @@ fun TonightSkyScreen() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Ciel en direct", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("📍 " + locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Text("📍 " + locationLabel, modifier = Modifier.widthIn(max = 185.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 IconButton(onClick = { requestLocation() }, modifier = Modifier.size(36.dp)) {
                     Text("↻", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 }
