@@ -191,13 +191,13 @@ fun ObservationAdvisorScreen() {
             }
             val recommended = combinations.minByOrNull { kotlin.math.abs(it.third - preferred) }
             val ocularText = recommended?.let { choice ->
-                "\${choice.first.toInt()} mm\${if (choice.second) " + Barlow 2×" else ""} → \${choice.third.toInt()}×"
+                "${choice.first.toInt()} mm${if (choice.second) " + Barlow 2×" else ""} → ${choice.third.toInt()}×"
             } ?: "Oculaire adapté non renseigné"
             Card {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(planet.name, style = MaterialTheme.typography.titleMedium)
-                        Text("\${String.format(Locale.FRENCH, "%.0f", altitude)}°", style = MaterialTheme.typography.titleMedium)
+                        Text("${String.format(Locale.FRENCH, "%.0f", altitude)}°", style = MaterialTheme.typography.titleMedium)
                     }
                     Text(status, color = when {
                         altitude < 0.0 || weatherBlocked -> MaterialTheme.colorScheme.error
@@ -206,7 +206,7 @@ fun ObservationAdvisorScreen() {
                     }, style = MaterialTheme.typography.labelLarge)
                     if (altitude >= 0.0) {
                         Text("Oculaire conseillé : $ocularText", style = MaterialTheme.typography.bodyMedium)
-                        Text("Cible indicative : \${preferred.toInt()}×. Commence moins fort si l’image tremble, puis augmente si elle reste nette.", style = MaterialTheme.typography.bodySmall)
+                        Text("Cible indicative : ${preferred.toInt()}×. Commence moins fort si l’image tremble, puis augmente si elle reste nette.", style = MaterialTheme.typography.bodySmall)
                     } else {
                         Text("Elle n’est pas encore au-dessus de l’horizon à cette heure.", style = MaterialTheme.typography.bodySmall)
                     }
