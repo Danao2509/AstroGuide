@@ -100,9 +100,14 @@ fun HomeScreen() {
             kpLoading = true
             try {
                 val rows = withContext(Dispatchers.IO) { NoaaKpApi.create().planetaryKp() }
-                val latest = (1 until rows.size()).mapNotNull { index ->
-                    val row = rows[index].asJsonArray
-                    if (row.size() > 1) row[1].asString.toDoubleOrNull() else null
+                // NOAA fournit désormais une liste d'objets JSON avec les clés time_tag et Kp.
+                val latest = rows.mapNotNull { item ->
+                    runCatching {
+                        val row = item.asJsonObject
+                        val value = row.get("Kp")?.takeIf { !it.isJsonNull }?.asDouble
+                        val timestamp = row.get("time_tag")?.asString
+                        if (timestamp != null && value != null && value.isFinite() && value in 0.0..9.0) value else null
+                    }.getOrNull()
                 }.lastOrNull()
                 kpValue = latest?.let { String.format(Locale.FRENCH, "%.1f", it) }
             } catch (_: Exception) {
