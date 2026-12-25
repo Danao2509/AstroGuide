@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.pm.PackageManager
+import android.location.Geocoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -26,6 +27,9 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -36,6 +40,7 @@ fun TonightSkyScreen() {
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
     val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }
+    val scope = rememberCoroutineScope()
     val catalog = remember { CatalogSeed.load(context) }
     var latitude by remember { mutableDoubleStateOf(48.99) }
     var longitude by remember { mutableDoubleStateOf(2.10) }
@@ -53,6 +58,27 @@ fun TonightSkyScreen() {
         }
     }
 
+    fun loadPlaceName(lat: Double, lon: Double) {
+        scope.launch {
+            val place = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (!Geocoder.isPresent()) return@runCatching null
+                    @Suppress("DEPRECATION")
+                    val address = Geocoder(context, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull()
+                    val town = address?.locality ?: address?.subAdminArea ?: address?.subLocality
+                    val region = address?.adminArea
+                    when {
+                        town != null && region != null -> town + ", " + region
+                        town != null -> town
+                        region != null -> region
+                        else -> null
+                    }
+                }.getOrNull()
+            }
+            locationLabel = place ?: "Position GPS utilisée"
+        }
+    }
+
     fun requestLocation() {
         try {
             fusedLocation.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, CancellationTokenSource().token)
@@ -60,7 +86,7 @@ fun TonightSkyScreen() {
                     if (location != null) {
                         latitude = location.latitude
                         longitude = location.longitude
-                        locationLabel = "Position GPS utilisée"
+                        loadPlaceName(location.latitude, location.longitude)
                         message = null
                     } else message = "Position GPS indisponible."
                 }
@@ -93,15 +119,24 @@ fun TonightSkyScreen() {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             skySections.forEach { section -> FilterChip(selected = skySection == section, onClick = { skySection = section }, label = { Text(section) }) }
         }
-        Text("Ciel en direct", style = MaterialTheme.typography.titleMedium)
-        Text(locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("Ciel en direct", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("📍 " + locationLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                IconButton(onClick = { requestLocation() }, modifier = Modifier.size(36.dp)) {
+                    Text("↻", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                IconButton(onClick = {
+                    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    if (fine || coarse) requestLocation()
+                    else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }, modifier = Modifier.size(36.dp)) {
+                    Text("⌖", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                if (fine || coarse) requestLocation()
-                else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            }) { Text("GPS") }
             OutlinedButton(onClick = {
                 val current = selectedInstant.atZone(zone).toLocalDateTime()
                 DatePickerDialog(context, { _, year, month, day ->
