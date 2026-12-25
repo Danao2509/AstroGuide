@@ -14,6 +14,7 @@ import com.astroguide.app.data.model.CatalogSeed
 import com.astroguide.app.data.remote.OpenMeteoApi
 import com.astroguide.app.domain.AstroCalculator
 import com.astroguide.app.domain.MoonCalculator
+import com.astroguide.app.domain.PlanetCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,7 +75,7 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
     }
 
     val targets = remember(catalog, clouds, moon.illuminationPercent) {
-        catalog.mapNotNull { obj ->
+        val deepSkyTargets = catalog.mapNotNull { obj ->
             val altitude = AstroCalculator.altitudeDegrees(obj.rightAscensionHours, obj.declinationDegrees, latitude, longitude, now)
             if (altitude < 20.0 || obj.magnitude > 10.5) return@mapNotNull null
             val isGalaxy = obj.type.contains("Galaxie", true)
@@ -97,7 +98,33 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
                 else -> "Difficile"
             }
             SessionTarget(obj.id, obj.name, obj.type, obj.magnitude, altitude, score, eyepiece, magnification, difficulty)
-        }.sortedWith(compareByDescending<SessionTarget> { it.score }.thenByDescending { it.altitude }).take(15)
+        }
+        val planetTargets = PlanetCalculator.positions(now, latitude, longitude).mapNotNull { planet ->
+            val altitude = planet.altitudeDegrees
+            if (altitude < 10.0) return@mapNotNull null
+            val weatherPenalty = if (clouds >= 0) clouds * 0.045 else 0.0
+            val moonPenalty = if (planet.name == "Uranus" || planet.name == "Neptune") moon.illuminationPercent * 0.012 else 0.0
+            val altitudePoints = (altitude / 9.0).coerceIn(0.0, 10.0)
+            val brightnessPoints = (9.0 - planet.magnitude).coerceIn(0.0, 9.0) * 0.45
+            val score = (altitudePoints + brightnessPoints - weatherPenalty - moonPenalty).toInt().coerceIn(0, 10)
+            val (eyepiece, magnification) = when (planet.name) {
+                "Jupiter", "Saturne", "Mars" -> "10 mm" to 75
+                "Vénus" -> "10 mm" to 75
+                "Mercure" -> "10 mm" to 75
+                else -> "10 mm" to 75
+            }
+            val difficulty = when (planet.name) {
+                "Jupiter", "Saturne" -> "Facile"
+                "Vénus" -> "Facile à intermédiaire"
+                "Mars" -> "Variable selon sa distance"
+                "Mercure" -> "Difficile — proche du Soleil"
+                else -> "Difficile — petite apparence"
+            }
+            SessionTarget("planet-${planet.name}", planet.name, "Planète", planet.magnitude, altitude, score, eyepiece, magnification, difficulty)
+        }
+        (planetTargets + deepSkyTargets)
+            .sortedWith(compareByDescending<SessionTarget> { it.score }.thenByDescending { it.altitude })
+            .take(20)
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -115,7 +142,7 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
             }
         }
         Text("Cibles conseillées", style = MaterialTheme.typography.titleLarge)
-        Text("Objets Messier au-dessus de 20°, triés selon hauteur, magnitude, météo et gêne lunaire. Estimation indicative.", style = MaterialTheme.typography.bodySmall)
+        Text("Planètes et objets Messier visibles au-dessus de l’horizon, classés selon hauteur, éclat, météo et gêne lunaire. Ordre conseillé indicatif.", style = MaterialTheme.typography.bodySmall)
         if (targets.isEmpty()) {
             Text("Aucune cible ne répond aux critères à cet instant. Essaie plus tard dans la soirée.")
         } else {
@@ -125,13 +152,13 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("${target.id} • ${target.name}", style = MaterialTheme.typography.titleMedium)
-                                    Text("${target.type} • mag. ${target.magnitude}", style = MaterialTheme.typography.bodySmall)
+                                    Text("${if (target.type == "Planète") "🪐" else "✦"} ${target.name}", style = MaterialTheme.typography.titleMedium)
+                                    Text("${target.type} • ${if (target.type == "Planète") "éclat indicatif" else "mag."} ${String.format(Locale.FRENCH, "%.1f", target.magnitude)}", style = MaterialTheme.typography.bodySmall)
                                 }
                                 Text("${target.score}/10", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                             }
-                            Text("Hauteur : ${String.format(Locale.FRENCH, "%.1f", target.altitude)}° • ${target.difficulty}")
-                            Text("Commence avec ${target.eyepiece} (${target.magnification}×).")
+                            Text("Hauteur : ${String.format(Locale.FRENCH, "%.1f", target.altitude)}° • ${target.difficulty} • étape ${targets.indexOf(target) + 1}")
+                            Text("Oculaire conseillé : ${target.eyepiece} (${target.magnification}×). Commence à 75× ; monte vers 150× avec une Barlow 2× seulement si l’image est stable.")
                             Button(
                                 onClick = {
                                     scope.launch {
