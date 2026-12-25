@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.app.DatePickerDialog
+import java.time.LocalDate
 import com.astroguide.app.data.local.AstroDatabase
 import com.astroguide.app.data.local.ObservationEntity
 import com.astroguide.app.data.local.EquipmentEntity
@@ -36,6 +38,7 @@ fun LogbookScreen() {
     var equipmentName by remember { mutableStateOf("") }
     var equipmentCategory by remember { mutableStateOf("Télescope") }
     var equipmentDetails by remember { mutableStateOf("") }
+    var selectedObservationDate by remember { mutableStateOf<LocalDate?>(null) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -117,11 +120,28 @@ fun LogbookScreen() {
         }
 
         HorizontalDivider()
-        Text("Historique (" + observations.size + ")", style = MaterialTheme.typography.titleLarge)
-        if (observations.isEmpty()) {
+        Text("Calendrier des observations", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val initial = selectedObservationDate ?: LocalDate.now()
+                DatePickerDialog(context, { _, year, month, day ->
+                    selectedObservationDate = LocalDate.of(year, month + 1, day)
+                }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+            }) { Text(selectedObservationDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: "Choisir une date") }
+            if (selectedObservationDate != null) {
+                TextButton(onClick = { selectedObservationDate = null }) { Text("Tout afficher") }
+            }
+        }
+        val filteredObservations = observations.filter { item ->
+            selectedObservationDate == null || runCatching {
+                LocalDateTime.parse(item.observedAt).toLocalDate() == selectedObservationDate
+            }.getOrDefault(false)
+        }
+        Text("Historique (" + filteredObservations.size + ")", style = MaterialTheme.typography.titleLarge)
+        if (filteredObservations.isEmpty()) {
             Text("Ton carnet est encore vide.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            observations.forEach { item ->
+            filteredObservations.forEach { item ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(item.objectName, style = MaterialTheme.typography.titleMedium)
