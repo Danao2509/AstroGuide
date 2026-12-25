@@ -1,8 +1,8 @@
 package com.astroguide.app.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -132,7 +132,7 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
             .take(20)
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Ma soirée d’observation", style = MaterialTheme.typography.headlineSmall)
             TextButton(onClick = onBack) { Text("Retour") }
@@ -169,8 +169,8 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
         if (targets.isEmpty()) {
             Text("Aucune cible ne répond aux critères à cet instant. Essaie plus tard dans la soirée.")
         } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(targets, key = { it.id }) { target ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                targets.forEach { target ->
                     Card {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
