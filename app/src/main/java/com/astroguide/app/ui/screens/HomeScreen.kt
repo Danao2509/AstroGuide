@@ -261,6 +261,18 @@ fun HomeScreen(onStartSession: () -> Unit = {}) {
         if (forecast.isNotEmpty()) {
             Text("PRÉVISIONS HEURE PAR HEURE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
             Slider(value = selectedIndex.toFloat(), onValueChange = { selectedIndex = it.toInt().coerceIn(0, forecast.lastIndex) }, valueRange = 0f..forecast.lastIndex.coerceAtLeast(1).toFloat(), steps = (forecast.size - 2).coerceAtLeast(0))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                forecast.forEachIndexed { index, hour ->
+                    Text(
+                        hour.time.substringAfterLast(" "),
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (index == selectedIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
         }
     }
 }
