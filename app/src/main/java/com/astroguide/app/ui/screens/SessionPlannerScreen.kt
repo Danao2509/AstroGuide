@@ -4,6 +4,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +65,33 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
     var savedMessage by remember { mutableStateOf<String?>(null) }
     var savedIds by remember { mutableStateOf(setOf<String>()) }
     var reminderMessage by remember { mutableStateOf<String?>(null) }
+    var pendingReminderMinutes by remember { mutableIntStateOf(0) }
+    var notificationsAllowed by remember { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsAllowed = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (notificationsAllowed && pendingReminderMinutes > 0) {
+            scheduleObservationReminder(context, pendingReminderMinutes)
+            reminderMessage = "Rappel programmé dans " + pendingReminderMinutes + " minutes."
+        } else {
+            reminderMessage = "Autorisation refusée. Active les notifications AstroGuide dans les réglages Android."
+        }
+        pendingReminderMinutes = 0
+    }
+    fun requestReminder(minutes: Int) {
+        val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+            (Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        notificationsAllowed = allowed
+        if (allowed) {
+            scheduleObservationReminder(context, minutes)
+            reminderMessage = if (minutes == 60) "Rappel programmé dans 1 heure." else "Rappel programmé dans 30 minutes."
+        } else if (Build.VERSION.SDK_INT >= 33) {
+            pendingReminderMinutes = minutes
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            reminderMessage = "Autorise les notifications AstroGuide dans les réglages Android, puis réessaie."
+            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        }
+    }
     val now = remember { Instant.now() }
     val moon = remember { MoonCalculator.calculate(now) }
     val zone = remember { ZoneId.systemDefault() }
@@ -132,7 +166,7 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
             .take(20)
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Ma soirée d’observation", style = MaterialTheme.typography.headlineSmall)
             TextButton(onClick = onBack) { Text("Retour") }
@@ -143,7 +177,7 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
                 Text("MÉTÉO ET LUNE", style = MaterialTheme.typography.labelLarge)
                 Text(if (weatherLoading) "Analyse météo…" else if (clouds >= 0) "Nuages : $clouds % • Humidité : ${if (humidity >= 0) "$humidity %" else "—"}" else weatherMessage)
                 Text("Lune : ${moon.phaseName} • ${moon.illuminationPercent} % éclairée")
-                Text(weatherMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(weatherMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             }
         }
         Card {
@@ -151,17 +185,11 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
                 Text("RAPPELS DE PRÉPARATION", style = MaterialTheme.typography.labelLarge)
                 Text("Programme une alerte avant ta session d’observation.")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(modifier = Modifier.weight(1f), onClick = {
-                        scheduleObservationReminder(context, 60)
-                        reminderMessage = "Rappel programmé dans 1 heure."
-                    }) { Text("🔔 1 heure") }
-                    OutlinedButton(modifier = Modifier.weight(1f), onClick = {
-                        scheduleObservationReminder(context, 30)
-                        reminderMessage = "Rappel programmé dans 30 minutes."
-                    }) { Text("🔔 30 min") }
+                    OutlinedButton(modifier = Modifier.weight(1f), onClick = { requestReminder(60) }) { Text("🔔 1 heure") }
+                    OutlinedButton(modifier = Modifier.weight(1f), onClick = { requestReminder(30) }) { Text("🔔 30 min") }
                 }
                 reminderMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                Text("Active les notifications AstroGuide dans Android. Les heures optimales astronomiques automatiques arriveront dans une prochaine version.", style = MaterialTheme.typography.bodySmall)
+                Text("Les notifications doivent être autorisées dans Android. Les heures optimales astronomiques automatiques arriveront dans une prochaine version.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             }
         }
         Text("Cibles conseillées", style = MaterialTheme.typography.titleLarge)
@@ -208,7 +236,7 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
                 }
             }
         }
-        savedMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
+        savedMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
     }
 }
 
