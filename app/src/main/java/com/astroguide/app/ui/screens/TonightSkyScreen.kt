@@ -40,6 +40,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.*
 
 @Composable
 fun TonightSkyScreen() {
@@ -260,6 +261,7 @@ fun TonightSkyScreen() {
         }
         Text("Éphémérides planétaires simplifiées : positions indicatives, non destinées au pointage précis. Les objets Messier proviennent du catalogue local.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
 
 private data class PlanetariumStar(val name:String,val ra:Double,val dec:Double)
 private val planetariumStars = listOf(
@@ -321,4 +323,3 @@ private fun PlanetariumChart(catalog:List<com.astroguide.app.data.model.Celestia
  Text("Étoiles et constellations principales • objets Messier • carte indicative.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-}
