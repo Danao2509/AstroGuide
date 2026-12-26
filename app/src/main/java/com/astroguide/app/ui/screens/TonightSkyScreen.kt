@@ -43,7 +43,7 @@ import java.util.Locale
 import kotlin.math.*
 
 @Composable
-fun TonightSkyScreen() {
+fun TonightSkyScreen(onOpenPlanetarium: () -> Unit = {}) {
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
     val fusedLocation = remember { LocationServices.getFusedLocationProviderClient(context) }
@@ -250,8 +250,8 @@ fun TonightSkyScreen() {
             }
         }
         if (skySection == "Planétarium") {
-            Text("Carte du ciel • pince pour zoomer, glisse pour explorer", style = MaterialTheme.typography.bodySmall)
-            PlanetariumChart(catalog, latitude, longitude, selectedInstant)
+            Text("Explore le ciel en plein écran avec la boussole de ton téléphone.")
+            Button(onClick = onOpenPlanetarium, modifier = Modifier.fillMaxWidth()) { Text("Ouvrir le planétarium") }
         }
         if (skySection == "Étoiles" || skySection == "Événements") {
             Card { Column(Modifier.padding(14.dp)) {
