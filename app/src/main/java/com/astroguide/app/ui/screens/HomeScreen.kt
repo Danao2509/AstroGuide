@@ -15,6 +15,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -239,18 +240,18 @@ fun HomeScreen(onStartSession: () -> Unit = {}) {
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WeatherMetric("🌡️", "TEMPÉRATURE", selectedHour?.temperature?.let { String.format(Locale.FRENCH, "%.0f °C", it) } ?: "—", Modifier.weight(1f))
-                        WeatherMetric("💧", "HUMIDITÉ", selectedHour?.humidity?.let { "$it %" } ?: "—", Modifier.weight(1f))
+                        WeatherMetric("🌡️", "TEMPÉRATURE", selectedHour?.temperature?.let { String.format(Locale.FRENCH, "%.0f °C", it) } ?: "—", Modifier.weight(1f), selectedHour?.temperature?.let { if (it in 5.0..20.0) "good" else if (it in 0.0..27.0) "medium" else "bad" } ?: "neutral")
+                        WeatherMetric("💧", "HUMIDITÉ", selectedHour?.humidity?.let { "$it %" } ?: "—", Modifier.weight(1f), selectedHour?.humidity?.let { if (it <= 60) "good" else if (it <= 80) "medium" else "bad" } ?: "neutral")
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WeatherMetric("☁️", "NUAGES", selectedHour?.clouds?.let { "$it %" } ?: "—", Modifier.weight(1f))
-                        WeatherMetric("🧲", "INDICE KP", kpValue ?: if (kpLoading) "…" else "Indisponible", Modifier.weight(1f))
+                        WeatherMetric("☁️", "NUAGES", selectedHour?.clouds?.let { "$it %" } ?: "—", Modifier.weight(1f), selectedHour?.clouds?.let { if (it <= 20) "good" else if (it <= 60) "medium" else "bad" } ?: "neutral")
+                        WeatherMetric("🧲", "INDICE KP", kpValue ?: if (kpLoading) "…" else "Indisponible", Modifier.weight(1f), "neutral")
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WeatherMetric("⭐", "NOTE MÉTÉO", if (score >= 0) "$score/10" else "—", Modifier.weight(1f))
-                        WeatherMetric("🌌", "QUALITÉ CIEL PROFOND", if (deepSkyScore >= 0) "$deepSkyScore/10" else "—", Modifier.weight(1f))
+                        WeatherMetric("⭐", "NOTE MÉTÉO", if (score >= 0) "$score/10" else "—", Modifier.weight(1f), if (score < 0) "neutral" else if (score >= 7) "good" else if (score >= 4) "medium" else "bad")
+                        WeatherMetric("🌌", "QUALITÉ CIEL PROFOND", if (deepSkyScore >= 0) "$deepSkyScore/10" else "—", Modifier.weight(1f), if (deepSkyScore < 0) "neutral" else if (deepSkyScore >= 7) "good" else if (deepSkyScore >= 4) "medium" else "bad")
                     }
                 }
             }
@@ -265,11 +266,23 @@ fun HomeScreen(onStartSession: () -> Unit = {}) {
 }
 
 @Composable
-private fun WeatherMetric(icon: String, label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.height(78.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+private fun WeatherMetric(icon: String, label: String, value: String, modifier: Modifier = Modifier, status: String = "neutral") {
+    val signalColor = when (status) {
+        "good" -> Color(0xFF35C878)
+        "medium" -> Color(0xFFFFB74D)
+        "bad" -> Color(0xFFFF5C65)
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val cardColor = when (status) {
+        "good" -> Color(0xFF173D32)
+        "medium" -> Color(0xFF44351F)
+        "bad" -> Color(0xFF48252D)
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    Card(modifier = modifier.height(78.dp), colors = CardDefaults.cardColors(containerColor = cardColor)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.Start) {
-            Text("$icon  $label", maxLines = 1, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, maxLines = 1, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            Text("$icon  $label", maxLines = 1, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(value, maxLines = 1, style = MaterialTheme.typography.titleLarge, color = signalColor)
         }
     }
 }
