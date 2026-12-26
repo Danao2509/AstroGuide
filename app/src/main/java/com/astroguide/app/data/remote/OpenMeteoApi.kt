@@ -12,7 +12,8 @@ data class HourlyWeather(
     val relative_humidity_2m: List<Int> = emptyList(),
     val wind_speed_10m: List<Double> = emptyList(),
     val precipitation_probability: List<Int> = emptyList(),
-    val temperature_2m: List<Double> = emptyList()
+    val temperature_2m: List<Double> = emptyList(),
+    val weather_code: List<Int> = emptyList()
 )
 
 interface OpenMeteoApi {
@@ -20,7 +21,7 @@ interface OpenMeteoApi {
     suspend fun forecast(
         @Query("latitude") latitude: Double,
         @Query("longitude") longitude: Double,
-        @Query("hourly") hourly: String = "cloud_cover,relative_humidity_2m,wind_speed_10m,precipitation_probability,temperature_2m",
+        @Query("hourly") hourly: String = "cloud_cover,relative_humidity_2m,wind_speed_10m,precipitation_probability,temperature_2m,weather_code",
         @Query("forecast_days") forecastDays: Int = 2,
         @Query("timezone") timezone: String = "auto"
     ): OpenMeteoResponse
