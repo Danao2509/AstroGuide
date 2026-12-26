@@ -8,6 +8,12 @@ import android.location.Geocoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -242,18 +248,77 @@ fun TonightSkyScreen() {
                 }
             }
         }
-        if (skySection == "Planétarium" || skySection == "Étoiles" || skySection == "Événements") {
-            Card {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(when (skySection) { "Planétarium" -> "PLANÉTARIUM INTERACTIF"; "Étoiles" -> "ÉTOILES ET CONSTELLATIONS"; else -> "ÉVÉNEMENTS ASTRONOMIQUES" }, style = MaterialTheme.typography.titleMedium)
-                    Text(when (skySection) {
-                        "Planétarium" -> "Prochaine étape : carte du ciel orientée par les capteurs du téléphone, avec calibration, réglage manuel et mode nuit rouge."
-                        "Étoiles" -> "Le catalogue actuel est centré sur les objets Messier. Le catalogue d’étoiles et les tracés de constellations seront ajoutés ensuite."
-                        else -> "Le calendrier des conjonctions, éclipses, occultations et pluies de météores sera ajouté avec des éphémérides datées."
-                    }, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+        if (skySection == "Planétarium") {
+            Text("Carte du ciel • pince pour zoomer, glisse pour explorer", style = MaterialTheme.typography.bodySmall)
+            PlanetariumChart(catalog, latitude, longitude, selectedInstant)
+        }
+        if (skySection == "Étoiles" || skySection == "Événements") {
+            Card { Column(Modifier.padding(14.dp)) {
+                Text(if (skySection == "Étoiles") "ÉTOILES ET CONSTELLATIONS" else "ÉVÉNEMENTS ASTRONOMIQUES", style = MaterialTheme.typography.titleMedium)
+                Text(if (skySection == "Étoiles") "Retrouve les principales constellations dans le Planétarium." else "Le calendrier des événements sera ajouté dans une prochaine version.")
+            } }
         }
         Text("Éphémérides planétaires simplifiées : positions indicatives, non destinées au pointage précis. Les objets Messier proviennent du catalogue local.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+
+private data class PlanetariumStar(val name:String,val ra:Double,val dec:Double)
+private val planetariumStars = listOf(
+ PlanetariumStar("Polaris",2.53,89.26),PlanetariumStar("Dubhe",11.06,61.75),PlanetariumStar("Merak",11.03,56.38),PlanetariumStar("Phecda",11.90,53.69),PlanetariumStar("Megrez",12.26,57.03),PlanetariumStar("Alioth",12.90,55.96),PlanetariumStar("Mizar",13.40,54.93),PlanetariumStar("Alkaid",13.79,49.31),
+ PlanetariumStar("Schedar",0.68,56.54),PlanetariumStar("Caph",0.15,59.15),PlanetariumStar("Gamma Cas",0.95,60.72),PlanetariumStar("Ruchbah",1.43,60.24),PlanetariumStar("Segin",1.91,63.67),
+ PlanetariumStar("Betelgeuse",5.92,7.41),PlanetariumStar("Bellatrix",5.42,6.35),PlanetariumStar("Alnitak",5.68,-1.94),PlanetariumStar("Alnilam",5.60,-1.20),PlanetariumStar("Mintaka",5.53,-0.30),PlanetariumStar("Saiph",5.80,-9.67),PlanetariumStar("Rigel",5.24,-8.20),
+ PlanetariumStar("Vega",18.62,38.78),PlanetariumStar("Deneb",20.69,45.28),PlanetariumStar("Albireo",19.51,27.96),PlanetariumStar("Altair",19.85,8.87)
+)
+private val planetariumLines = listOf(listOf(0,1,2,3,4,5,6,7),listOf(8,9,10,11,12,8),listOf(13,14,15,16,17,18,19,16,13),listOf(21,22))
+@Composable
+private fun PlanetariumChart(catalog:List<com.astroguide.app.data.model.CelestialObject>,lat:Double,lon:Double,instant:Instant) {
+ var zoom by remember { mutableFloatStateOf(1f) }
+ var pan by remember { mutableStateOf(Offset.Zero) }
+ val transform=rememberTransformableState { z,p,_ -> zoom=(zoom*z).coerceIn(1f,10f); pan+=p }
+ Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF050B1C))) {
+  Canvas(Modifier.fillMaxWidth().height(430.dp).transformable(transform)) {
+   val canvas=drawContext.canvas.nativeCanvas
+   val paint=android.graphics.Paint(3)
+   val cx=size.width/2f+pan.x; val cy=size.height/2f+pan.y
+   val radius=min(size.width,size.height)*0.46f*zoom
+   paint.color=android.graphics.Color.rgb(5,11,28); canvas.drawRect(0f,0f,size.width,size.height,paint)
+   fun point(ra:Double,dec:Double):Offset? {
+    val jd=instant.epochSecond/86400.0+2440587.5; val d=jd-2451545.0
+    val gmst=(18.697374558+24.06570982441908*d)%24.0
+    val lst=(gmst+lon/15.0+24.0)%24.0
+    val ha=Math.toRadians((lst-ra)*15.0); val de=Math.toRadians(dec); val la=Math.toRadians(lat)
+    val alt=asin((sin(de)*sin(la)+cos(de)*cos(la)*cos(ha)).coerceIn(-1.0,1.0))
+    if(Math.toDegrees(alt)<0)return null
+    val az=(Math.toDegrees(atan2(-sin(ha)*cos(de),sin(de)*cos(la)-cos(de)*sin(la)*cos(ha)))+360)%360
+    val r=radius*(90-Math.toDegrees(alt))/90
+    val a=Math.toRadians(az-90)
+    return Offset(cx+(r*cos(a)).toFloat(),cy+(r*sin(a)).toFloat())
+   }
+   paint.style=android.graphics.Paint.Style.STROKE; paint.strokeWidth=1f; paint.color=android.graphics.Color.rgb(55,75,115)
+   listOf(30,60,90).forEach { canvas.drawCircle(cx,cy,radius*(90-it)/90f,paint) }
+   planetariumLines.forEach { line -> line.zipWithNext().forEach { (a,b) ->
+    val p1=point(planetariumStars[a].ra,planetariumStars[a].dec); val p2=point(planetariumStars[b].ra,planetariumStars[b].dec)
+    if(p1!=null&&p2!=null){paint.color=android.graphics.Color.rgb(95,125,190);canvas.drawLine(p1.x,p1.y,p2.x,p2.y,paint)}
+   } }
+   paint.style=android.graphics.Paint.Style.FILL; paint.textSize=11f
+   planetariumStars.forEach { star -> point(star.ra,star.dec)?.let { p ->
+    paint.color=android.graphics.Color.WHITE;canvas.drawCircle(p.x,p.y,3f,paint)
+    paint.color=android.graphics.Color.LTGRAY;canvas.drawText(star.name,p.x+5,p.y-4,paint)
+   } }
+   catalog.forEach { obj -> point(obj.rightAscensionHours,obj.declinationDegrees)?.let { p ->
+    paint.color=android.graphics.Color.rgb(75,220,180);canvas.drawCircle(p.x,p.y,4f,paint)
+    paint.textSize=12f;canvas.drawText(obj.id,p.x+5,p.y+5,paint)
+   } }
+   paint.color=android.graphics.Color.WHITE;paint.textSize=14f
+   canvas.drawText("NORD • ZÉNITH AU CENTRE",14f,22f,paint)
+  }
+ }
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+  TextButton(onClick={zoom=(zoom/1.5f).coerceAtLeast(1f);pan=Offset.Zero}){Text("−")}
+  Text("Zoom "+String.format(Locale.FRENCH,"%.1f",zoom)+"×")
+  TextButton(onClick={zoom=(zoom*1.5f).coerceAtMost(10f);pan=Offset.Zero}){Text("+")}
+  TextButton(onClick={zoom=1f;pan=Offset.Zero}){Text("Réinitialiser")}
+ }
+ Text("Étoiles et constellations principales • objets Messier • carte indicative.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 }
