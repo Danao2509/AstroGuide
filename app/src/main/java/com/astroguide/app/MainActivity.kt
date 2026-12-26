@@ -19,12 +19,12 @@ class MainActivity:ComponentActivity(){
 }
 @Composable private fun AstroGuideApp(onThemeChanged:(String)->Unit){
  var selected by remember{mutableIntStateOf(0)}
- Scaffold(bottomBar={NavigationBar{
+ Scaffold(bottomBar={if(selected!=7) NavigationBar{
   NavigationBarItem(selected==0,{selected=0},{Icon(Icons.Default.Home,null)},label={Text("Accueil")})
   NavigationBarItem(selected==1,{selected=1},{Icon(Icons.Default.Explore,null)},label={Text("Ciel")})
   NavigationBarItem(selected==2,{selected=2},{Icon(Icons.Default.Search,null)},label={Text("Catalogue")})
   NavigationBarItem(selected==3,{selected=3},{Icon(Icons.Default.Explore,null)},label={Text("Conseil")})
   NavigationBarItem(selected==4,{selected=4},{Icon(Icons.Default.Book,null)},label={Text("Carnet")})
   NavigationBarItem(selected==5,{selected=5},{Icon(Icons.Default.Settings,null)},label={Text("Réglages")})
- }}){padding->Surface(Modifier.padding(padding)){when(selected){0->HomeScreen(onStartSession={selected=6});1->TonightSkyScreen();2->CatalogScreen();3->ObservationAdvisorScreen();4->LogbookScreen();5->SettingsScreen(onThemeChanged);else->SessionPlannerScreen(onBack={selected=0})}}}
+ }}){padding->Surface(Modifier.padding(padding)){when(selected){0->HomeScreen(onStartSession={selected=6});1->TonightSkyScreen(onOpenPlanetarium={selected=7});2->CatalogScreen();3->ObservationAdvisorScreen();4->LogbookScreen();5->SettingsScreen(onThemeChanged);6->SessionPlannerScreen(onBack={selected=0});7->PlanetariumScreen(onBack={selected=1})}}}
 }
