@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.google.gson.JsonArray
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -49,7 +51,8 @@ private data class ForecastHour(
     val humidity: Int?,
     val wind: Double?,
     val rain: Int?,
-    val temperature: Double?
+    val temperature: Double?,
+    val weatherCode: Int?
 )
 
 private fun HourlyWeather.toForecastHours(): List<ForecastHour> {
@@ -63,7 +66,8 @@ private fun HourlyWeather.toForecastHours(): List<ForecastHour> {
             relative_humidity_2m.getOrNull(i),
             wind_speed_10m.getOrNull(i),
             precipitation_probability.getOrNull(i),
-            temperature_2m.getOrNull(i)
+            temperature_2m.getOrNull(i),
+            weather_code.getOrNull(i)
         )
     }.take(12)
 }
@@ -245,7 +249,7 @@ fun HomeScreen(onStartSession: () -> Unit = {}) {
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WeatherMetric("☁️", "NUAGES", selectedHour?.clouds?.let { "$it %" } ?: "—", Modifier.weight(1f), selectedHour?.clouds?.let { if (it <= 20) "good" else if (it <= 60) "medium" else "bad" } ?: "neutral")
-                        WeatherMetric("🧲", "INDICE KP", kpValue ?: if (kpLoading) "…" else "Indisponible", Modifier.weight(1f), "neutral")
+                        WeatherConditionMetric(selectedHour, Modifier.weight(1f))
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,6 +277,42 @@ fun HomeScreen(onStartSession: () -> Unit = {}) {
                     )
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun WeatherConditionMetric(hour: ForecastHour?, modifier: Modifier = Modifier) {
+    val code = hour?.weatherCode
+    val isNight = hour?.time?.substringAfterLast(" ")?.substringBefore("h")?.toIntOrNull()?.let { it >= 20 || it < 6 } ?: true
+    val symbol = when (code) {
+        0 -> if (isNight) "🌙" else "☀️"
+        1 -> if (isNight) "🌙☁️" else "🌤️"
+        2 -> "⛅"
+        3 -> "☁️"
+        45, 48 -> "🌫️"
+        51, 53, 55, 56, 57 -> "🌦️"
+        61, 63, 65, 66, 67, 80, 81, 82 -> "🌧️"
+        71, 73, 75, 77, 85, 86 -> "🌨️"
+        95, 96, 99 -> "⛈️"
+        else -> "🌡️"
+    }
+    val description = when (code) {
+        0 -> if (isNight) "Nuit claire" else "Ciel dégagé"
+        1 -> if (isNight) "Nuit peu nuageuse" else "Peu nuageux"
+        2 -> "Partiellement nuageux"
+        3 -> "Couvert"
+        45, 48 -> "Brouillard"
+        51, 53, 55, 56, 57 -> "Bruine"
+        61, 63, 65, 66, 67, 80, 81, 82 -> "Pluie / averses"
+        71, 73, 75, 77, 85, 86 -> "Neige"
+        95, 96, 99 -> "Orage"
+        else -> "Météo inconnue"
+    }
+    Card(modifier = modifier.height(78.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(symbol, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { contentDescription = description })
         }
     }
 }
