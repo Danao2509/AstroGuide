@@ -19,6 +19,7 @@ class MainActivity:ComponentActivity(){
 }
 @Composable private fun AstroGuideApp(onThemeChanged:(String)->Unit){
  var selected by remember{mutableIntStateOf(0)}
+ BackHandler(enabled=selected==7){selected=1}
  Scaffold(bottomBar={if(selected!=7) NavigationBar{
   NavigationBarItem(selected==0,{selected=0},{Icon(Icons.Default.Home,null)},label={Text("Accueil")})
   NavigationBarItem(selected==1,{selected=1},{Icon(Icons.Default.Explore,null)},label={Text("Ciel")})
