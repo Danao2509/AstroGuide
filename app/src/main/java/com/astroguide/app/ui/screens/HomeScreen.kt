@@ -257,15 +257,9 @@ fun HomeScreen(onStartSession: () -> Unit = {}) {
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text("Frise météo — déplace le curseur heure par heure", style = MaterialTheme.typography.titleLarge)
         if (forecast.isNotEmpty()) {
             Slider(value = selectedIndex.toFloat(), onValueChange = { selectedIndex = it.toInt().coerceIn(0, forecast.lastIndex) }, valueRange = 0f..forecast.lastIndex.coerceAtLeast(1).toFloat(), steps = (forecast.size - 2).coerceAtLeast(0))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(forecast.first().time, style = MaterialTheme.typography.labelSmall)
-                Text(forecast.last().time, style = MaterialTheme.typography.labelSmall)
-            }
         }
-        Text("Données météo : Open-Meteo. La qualité d'observation est une estimation indicative.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
