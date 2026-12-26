@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import kotlin.math.*
 
 @Composable
 fun PlanetariumScreen(onBack:()->Unit) {
+ BackHandler(onBack = onBack)
  val context= LocalContext.current
  val prefs=context.getSharedPreferences("astroguide_location",Context.MODE_PRIVATE)
  val lat=prefs.getFloat("latitude",48.99f).toDouble()
@@ -42,11 +44,9 @@ fun PlanetariumScreen(onBack:()->Unit) {
    private val orientation=FloatArray(3)
    override fun onSensorChanged(event:SensorEvent) {
     SensorManager.getRotationMatrixFromVector(matrix,event.values)
-    val east=matrix[6].toDouble()
-    val north=matrix[7].toDouble()
-    val up=matrix[8].toDouble()
-    azimuth=((Math.toDegrees(atan2(east,north))+360.0)%360.0).toFloat()
-    altitude=Math.toDegrees(asin(up.coerceIn(-1.0,1.0))).toFloat()
+    SensorManager.getOrientation(matrix, orientation)
+    azimuth=((Math.toDegrees(orientation[0].toDouble())+360.0)%360.0).toFloat()
+    altitude=(90.0-abs(Math.toDegrees(orientation[1].toDouble()))).coerceIn(0.0,90.0).toFloat()
     sensorReady=true
    }
    override fun onAccuracyChanged(sensor:Sensor?,accuracy:Int) {}
@@ -58,7 +58,7 @@ fun PlanetariumScreen(onBack:()->Unit) {
  val transform= rememberTransformableState { z,_,_->zoom=(zoom*z).coerceIn(1f,4f) }
  Column(Modifier.fillMaxSize().background(Color(0xFF030817))) {
   Row(Modifier.fillMaxWidth().padding(horizontal=8.dp, vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-   TextButton(onClick=onBack){Text("‹ Retour")}
+   Button(onClick=onBack, contentPadding=PaddingValues(horizontal=18.dp, vertical=8.dp)){Text("← RETOUR")}
    Spacer(Modifier.weight(1f))
    Text("PLANÉTARIUM",style=MaterialTheme.typography.titleMedium,color=Color.White)
    Spacer(Modifier.weight(1f))
@@ -120,10 +120,26 @@ private fun SkySweepChart(catalog:List<com.astroguide.app.data.model.CelestialOb
    paint.color=android.graphics.Color.rgb(80,230,180);canvas.drawCircle(p.x,p.y,5f,paint)
    paint.textSize=24f;canvas.drawText(obj.id,p.x+7,p.y+5,paint)
   }}
-  paint.color=android.graphics.Color.rgb(170,195,245);paint.textSize=25f
-  canvas.drawText("NORD",cx-35,30f,paint)
-  canvas.drawText("SUD",cx-25,size.height-12,paint)
-  canvas.drawText("EST",size.width-58,cy-8,paint)
-  canvas.drawText("OUEST",12f,cy-8,paint)
+  // Boussole : les points cardinaux tournent selon le cap réel du téléphone.
+  val compassCx=size.width-76f;val compassCy=86f;val compassR=48f
+  paint.style=android.graphics.Paint.Style.STROKE;paint.strokeWidth=2f
+  paint.color=android.graphics.Color.rgb(90,125,185)
+  canvas.drawCircle(compassCx,compassCy,compassR,paint)
+  paint.style=android.graphics.Paint.Style.FILL
+  val cardinals=listOf("N" to 0.0,"E" to 90.0,"S" to 180.0,"O" to 270.0)
+  cardinals.forEach { (label,bearing)->
+   val relative=Math.toRadians(bearing-centerAz)
+   val x=compassCx+(sin(relative)*compassR).toFloat()
+   val y=compassCy-(cos(relative)*compassR).toFloat()
+   paint.textSize=if(label=="N") 25f else 21f
+   paint.textAlign=android.graphics.Paint.Align.CENTER
+   paint.color=if(label=="N") android.graphics.Color.rgb(255,190,100) else android.graphics.Color.rgb(205,220,250)
+   canvas.drawText(label,x,y+8f,paint)
+  }
+  paint.textAlign=android.graphics.Paint.Align.LEFT
+  paint.color=android.graphics.Color.rgb(255,190,100)
+  canvas.drawCircle(compassCx,compassCy,3f,paint)
+  paint.color=android.graphics.Color.rgb(170,195,245);paint.textSize=22f
+  canvas.drawText("Az. ${centerAz.toInt()}°",compassCx-45f,compassCy+compassR+25f,paint)
  }
 }
