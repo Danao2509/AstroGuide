@@ -70,7 +70,7 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsAllowed = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
         if (notificationsAllowed && pendingReminderMinutes > 0) {
-            scheduleObservationReminder(context, pendingReminderMinutes)
+            scheduleObservationReminder(context, pendingReminderMinutes, latitude, longitude)
             reminderMessage = "Rappel programmé dans " + pendingReminderMinutes + " minutes."
         } else {
             reminderMessage = "Autorisation refusée. Active les notifications AstroGuide dans les réglages Android."
@@ -82,7 +82,7 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
             (Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
         notificationsAllowed = allowed
         if (allowed) {
-            scheduleObservationReminder(context, minutes)
+            scheduleObservationReminder(context, minutes, latitude, longitude)
             reminderMessage = if (minutes == 60) "Rappel programmé dans 1 heure." else "Rappel programmé dans 30 minutes."
         } else if (Build.VERSION.SDK_INT >= 33) {
             pendingReminderMinutes = minutes
@@ -240,9 +240,10 @@ fun SessionPlannerScreen(onBack: () -> Unit) {
     }
 }
 
-private fun scheduleObservationReminder(context: android.content.Context, minutes: Int) {
+private fun scheduleObservationReminder(context: android.content.Context, minutes: Int, latitude: Double, longitude: Double) {
     val request = OneTimeWorkRequestBuilder<ObservationReminderWorker>()
         .setInitialDelay(minutes.toLong(), TimeUnit.MINUTES)
+        .setInputData(androidx.work.workDataOf("latitude" to latitude, "longitude" to longitude))
         .addTag("astroguide-observation-reminder")
         .build()
     WorkManager.getInstance(context).enqueueUniqueWork(
