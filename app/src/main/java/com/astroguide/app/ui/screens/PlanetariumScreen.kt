@@ -43,6 +43,7 @@ fun PlanetariumScreen(onBack: () -> Unit) {
     val prefs = context.getSharedPreferences("astroguide_location", Context.MODE_PRIVATE)
     val latitude = prefs.getFloat("latitude", 48.99f).toDouble()
     val longitude = prefs.getFloat("longitude", 2.10f).toDouble()
+    val locationLabel = remember { prefs.getString("label", "Position enregistrée") ?: "Position enregistrée" }
     val catalog = remember { CatalogSeed.load(context) }
     var azimuth by remember { mutableFloatStateOf(0f) }
     var altitude by remember { mutableFloatStateOf(45f) }
@@ -82,6 +83,7 @@ fun PlanetariumScreen(onBack: () -> Unit) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("PLANÉTARIUM", color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(if (sensorReady) "BOUSSOLE ACTIVE" else "ORIENTATION MANUELLE", color = SkyBlue, style = MaterialTheme.typography.labelSmall)
+                Text("⌖ $locationLabel", color = Color(0xFFD4E4FF), style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { zoom = 1f }) { Text("1×", color = Color.White) }
@@ -113,6 +115,7 @@ fun PlanetariumScreen(onBack: () -> Unit) {
             longitude = longitude,
             azimuth = azimuth.toDouble(),
             altitude = altitude.toDouble(),
+            locationLabel = locationLabel,
             zoom = zoom,
             modifier = Modifier.weight(1f).fillMaxWidth().transformable(transform)
         )
@@ -155,6 +158,7 @@ private fun SkyAtlas(
     longitude: Double,
     azimuth: Double,
     altitude: Double,
+    locationLabel: String,
     zoom: Float,
     modifier: Modifier
 ) {
@@ -291,23 +295,26 @@ private fun SkyAtlas(
         }
 
         // Compass rose in the upper-right corner.
-        val compassX = w - 58f
-        val compassY = 62f
+        val compassX = w - 72f
+        val compassY = 78f
         paint.style = android.graphics.Paint.Style.STROKE
         paint.strokeWidth = 1.5f
         paint.color = 0x997FA8E8.toInt()
-        canvas.drawCircle(compassX, compassY, 34f, paint)
+        canvas.drawCircle(compassX, compassY, 49f, paint)
         paint.style = android.graphics.Paint.Style.FILL
         listOf("N" to 0.0, "E" to 90.0, "S" to 180.0, "O" to 270.0).forEach { (label, bearing) ->
             val angle = Math.toRadians(bearing - azimuth)
-            val x = compassX + sin(angle).toFloat() * 25f
-            val y = compassY - cos(angle).toFloat() * 25f
-            paint.textSize = 17f
+            val x = compassX + sin(angle).toFloat() * 37f
+            val y = compassY - cos(angle).toFloat() * 37f
+            paint.textSize = 23f
             paint.textAlign = android.graphics.Paint.Align.CENTER
             paint.color = if (label == "N") 0xFFFFD18A.toInt() else android.graphics.Color.WHITE
             canvas.drawText(label, x, y + 6f, paint)
         }
         paint.textAlign = android.graphics.Paint.Align.LEFT
+        paint.color = 0xFFD4E4FF.toInt()
+        paint.textSize = 20f
+        canvas.drawText(locationLabel.take(30), 18f, 34f, paint)
 
         // Horizon and dark landscape silhouette.
         val horizon = h * .86f
