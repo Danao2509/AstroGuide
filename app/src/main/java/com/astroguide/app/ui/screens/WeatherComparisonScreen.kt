@@ -11,10 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.net.Uri
-import android.widget.VideoView
-import android.widget.MediaController
-import android.view.ViewGroup
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
 import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
@@ -105,12 +104,12 @@ private fun metRow(json:JsonObject):WeatherRow {
   }}
   item{
    Text("Satellite nuageux en direct",style=MaterialTheme.typography.titleLarge)
-   Text("Animation Meteosat Europe : observe le déplacement réel des nuages. Fais défiler la vidéo avec les commandes du lecteur.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+   Text("Vue satellite animée centrée sur ta position. Tu peux zoomer et déplacer la carte.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
    Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF081024))){
     Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-     SatelliteVideoPlayer(Modifier.fillMaxWidth().height(230.dp))
+     SatelliteMapPlayer(lat,lon,Modifier.fillMaxWidth().height(340.dp))
      Text("Position : "+place.removePrefix("Lieu : "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurface)
-     Text("Vue satellite Europe entière • Source : MET Norway / EUMETSAT • actualisation selon les images disponibles.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurface)
+     Text("Centre : "+String.format("%.4f, %.4f",lat,lon)+" • Source : Windy.com • imagerie satellite.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurface)
     }
    }
   }
@@ -122,16 +121,23 @@ private fun metRow(json:JsonObject):WeatherRow {
 }
 @Composable private fun MetricSmall(label:String,value:String){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(label,style=MaterialTheme.typography.labelSmall);Text(value,style=MaterialTheme.typography.titleSmall)}}
 
-@Composable private fun SatelliteVideoPlayer(modifier:Modifier=Modifier) {
- val context=androidx.compose.ui.platform.LocalContext.current
+
+@Composable private fun SatelliteMapPlayer(lat:Double,lon:Double,modifier:Modifier=Modifier) {
  AndroidView(modifier=modifier, factory={ctx->
-  VideoView(ctx).apply {
-   layoutParams=ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
-   val controller=MediaController(ctx)
-   controller.setAnchorView(this)
-   setMediaController(controller)
-   setVideoURI(Uri.parse("https://api.met.no/weatherapi/geosatellite/1.4/europe.mp4"))
-   setOnPreparedListener { player -> player.isLooping=true; start() }
+  WebView(ctx).apply {
+   settings.javaScriptEnabled=true
+   settings.domStorageEnabled=true
+   settings.mediaPlaybackRequiresUserGesture=false
+   settings.loadWithOverviewMode=true
+   settings.useWideViewPort=true
+   webChromeClient=WebChromeClient()
+   webViewClient=WebViewClient()
+   setBackgroundColor(android.graphics.Color.rgb(8,16,36))
+   val url="https://embed.windy.com/embed2.html?type=map&location=coordinates&lat=$lat&lon=$lon&detailLat=$lat&detailLon=$lon&zoom=8&overlay=satellite&product=satellite&level=surface&menu=&message=true&marker=true&calendar=now&detail=true"
+   loadUrl(url)
   }
- }, update={})
+ },update={view->
+  val url="https://embed.windy.com/embed2.html?type=map&location=coordinates&lat=$lat&lon=$lon&detailLat=$lat&detailLon=$lon&zoom=8&overlay=satellite&product=satellite&level=surface&menu=&message=true&marker=true&calendar=now&detail=true"
+  if(view.url!=url)view.loadUrl(url)
+ })
 }
