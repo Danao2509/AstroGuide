@@ -22,6 +22,7 @@ class MainActivity:ComponentActivity(){
 @Composable private fun AstroGuideApp(onThemeChanged:(String)->Unit){
  var selected by remember{mutableIntStateOf(0)}
  BackHandler(enabled=selected==8){selected=1}
+ BackHandler(enabled=selected==9){selected=6}
  Scaffold(bottomBar={if(selected!=8) NavigationBar{
   NavigationBarItem(selected==0,{selected=0},{Icon(Icons.Default.Home,null)},label={Text("Accueil")})
   NavigationBarItem(selected==1,{selected=1},{Icon(Icons.Default.Explore,null)},label={Text("Ciel")})
@@ -37,8 +38,9 @@ class MainActivity:ComponentActivity(){
   3->ObservationAdvisorScreen()
   4->LogbookScreen()
   5->SettingsScreen(onThemeChanged)
-  6->WeatherComparisonScreen()
+  6->WeatherComparisonScreen(onOpenSatellite={selected=9})
   7->SessionPlannerScreen(onBack={selected=0})
   8->PlanetariumScreen(onBack={selected=1})
+  9->SatelliteAnimationScreen(onBack={selected=6})
  }}}
 }
