@@ -103,13 +103,13 @@ private fun metRow(json:JsonObject):WeatherRow {
    }
   }}
   item{
-   Text("Satellite nuageux en direct",style=MaterialTheme.typography.titleLarge)
-   Text("Vue satellite animée centrée sur ta position. Tu peux zoomer et déplacer la carte.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+   Text("Carte nuageuse animée",style=MaterialTheme.typography.titleLarge)
+   Text("Prévision de la couverture nuageuse centrée sur ta position. Zoom tactile et déplacement de la carte.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
    Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF081024))){
     Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
      SatelliteMapPlayer(lat,lon,Modifier.fillMaxWidth().height(340.dp))
      Text("Position : "+place.removePrefix("Lieu : "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurface)
-     Text("Centre : "+String.format("%.4f, %.4f",lat,lon)+" • Source : Windy.com • imagerie satellite.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurface)
+     Text("Centre : "+String.format("%.4f, %.4f",lat,lon)+" • Source : Windy.com • modèle météo ECMWF.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurface)
     }
    }
   }
@@ -122,22 +122,29 @@ private fun metRow(json:JsonObject):WeatherRow {
 @Composable private fun MetricSmall(label:String,value:String){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(label,style=MaterialTheme.typography.labelSmall);Text(value,style=MaterialTheme.typography.titleSmall)}}
 
 
+
 @Composable private fun SatelliteMapPlayer(lat:Double,lon:Double,modifier:Modifier=Modifier) {
  AndroidView(modifier=modifier, factory={ctx->
   WebView(ctx).apply {
    settings.javaScriptEnabled=true
    settings.domStorageEnabled=true
+   settings.loadsImagesAutomatically=true
+   settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
    settings.mediaPlaybackRequiresUserGesture=false
-   settings.loadWithOverviewMode=true
    settings.useWideViewPort=true
+   settings.loadWithOverviewMode=true
    webChromeClient=WebChromeClient()
-   webViewClient=WebViewClient()
+   webViewClient=object:WebViewClient(){
+    override fun onReceivedError(view:WebView,request:android.webkit.WebResourceRequest,error:android.webkit.WebResourceError){
+     super.onReceivedError(view,request,error)
+    }
+   }
    setBackgroundColor(android.graphics.Color.rgb(8,16,36))
-   val url="https://embed.windy.com/embed2.html?type=map&location=coordinates&lat=$lat&lon=$lon&detailLat=$lat&detailLon=$lon&zoom=8&overlay=satellite&product=satellite&level=surface&menu=&message=true&marker=true&calendar=now&detail=true"
+   val url="https://embed.windy.com/embed2.html?lat=$lat&lon=$lon&detailLat=$lat&detailLon=$lon&width=900&height=650&zoom=8&level=surface&overlay=clouds&product=ecmwf&menu=&message=&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=default&metricTemp=default&radarRange=-1"
    loadUrl(url)
   }
  },update={view->
-  val url="https://embed.windy.com/embed2.html?type=map&location=coordinates&lat=$lat&lon=$lon&detailLat=$lat&detailLon=$lon&zoom=8&overlay=satellite&product=satellite&level=surface&menu=&message=true&marker=true&calendar=now&detail=true"
+  val url="https://embed.windy.com/embed2.html?lat=$lat&lon=$lon&detailLat=$lat&detailLon=$lon&width=900&height=650&zoom=8&level=surface&overlay=clouds&product=ecmwf&menu=&message=&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=default&metricTemp=default&radarRange=-1"
   if(view.url!=url)view.loadUrl(url)
  })
 }
