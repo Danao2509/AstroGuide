@@ -55,7 +55,7 @@ private fun metRow(json:JsonObject):WeatherRow {
  return WeatherRow("MET Norway",d?.get("cloud_area_fraction")?.asDouble?.roundToInt(),d?.get("relative_humidity")?.asDouble?.roundToInt(),d?.get("wind_speed")?.asDouble,rain?.get("probability_of_precipitation")?.asDouble?.roundToInt())
 }
 
-@Composable fun WeatherComparisonScreen() {
+@Composable fun WeatherComparisonScreen(onOpenSatellite:()->Unit = {}) {
  val ctx=androidx.compose.ui.platform.LocalContext.current
  val prefs=remember{ctx.getSharedPreferences("astroguide_location",android.content.Context.MODE_PRIVATE)}
  val lat=remember{prefs.getFloat("latitude",48.99f).toDouble()}
@@ -91,6 +91,7 @@ private fun metRow(json:JsonObject):WeatherRow {
  LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   item{
    Text("Comparateur météo",style=MaterialTheme.typography.headlineMedium)
+   OutlinedButton(onClick=onOpenSatellite,modifier=Modifier.fillMaxWidth()){Text("🛰 Voir l’animation satellite des nuages")}
    Text(place.removePrefix("Lieu : ")+" • "+String.format("%.3f, %.3f",lat,lon),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
    Text("Prévisions comparées pour la même position.",style=MaterialTheme.typography.bodyMedium)
    Button(onClick={refresh()},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(busy)"Actualisation…" else "↻ Actualiser les sources")}
