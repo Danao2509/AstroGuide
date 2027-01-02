@@ -175,7 +175,7 @@ private fun metRow(json:JsonObject):WeatherRow {
    loading=true;error=null
    try{
     val bytes=withContext(Dispatchers.IO){MeteoFranceWmsClient.map(token,selectedLayer,selectedRef,times[index],lat,lon)}
-    val decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.size) ?: error("Météo-France n’a pas renvoyé une image PNG exploitable.")
+    val decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.size) ?: throw IllegalStateException("Météo-France n’a pas renvoyé une image PNG exploitable.")
     bitmap=decoded
    }catch(e:Exception){error="Carte AROME PI indisponible : ${e.message ?: "erreur réseau"}"}
    finally{loading=false}
