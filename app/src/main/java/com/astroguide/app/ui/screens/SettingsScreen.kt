@@ -90,7 +90,7 @@ private val THEME_KEY=stringPreferencesKey("theme")
      mfStatus=withContext(Dispatchers.IO){
       if(token.isBlank()) "Aucun jeton enregistré. Colle ton jeton puis appuie sur Enregistrer."
       else try{
-       val url=URL("https://public-api.meteofrance.fr/public/aromepi/1.0/wms/MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WMS/GetCapabilities?service=WMS&request=GetCapabilities")
+       val url=URL("https://public-api.meteofrance.fr/public/aromepi/1.0/wms/MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WMS/GetCapabilities?service=WMS&version=1.3.0&language=fre")
        val conn=(url.openConnection() as HttpURLConnection).apply{
         requestMethod="GET";connectTimeout=15000;readTimeout=15000
         setRequestProperty("Authorization","Bearer $token")
