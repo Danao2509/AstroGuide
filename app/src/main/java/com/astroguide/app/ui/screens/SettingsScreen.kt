@@ -85,15 +85,15 @@ private val THEME_KEY=stringPreferencesKey("theme")
      testingMf=true
      val value=mfToken.trim()
      if(value.isNotBlank()) MeteoFranceTokenStore.save(context,value)
-     mfStatus="Vérification de la clé auprès de Météo-France…"
+     mfStatus="Vérification de la clé API auprès de Météo-France…"
      val token=value.ifBlank { MeteoFranceTokenStore.read(context).orEmpty() }
      mfStatus=withContext(Dispatchers.IO){
       if(token.isBlank()) "Aucun jeton enregistré. Colle ton jeton puis appuie sur Enregistrer."
       else try{
-       val url=URL("https://public-api.meteofrance.fr/public/aromepi/1.0/wms/MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WMS/GetCapabilities?service=WMS&version=1.3.0&language=fre")
+       val encodedKey=java.net.URLEncoder.encode(token,"UTF-8")
+       val url=URL("https://public-api.meteofrance.fr/public/aromepi/1.0/wms/MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WMS/GetCapabilities?service=WMS&version=1.3.0&language=fre&apikey=$encodedKey")
        val conn=(url.openConnection() as HttpURLConnection).apply{
         requestMethod="GET";connectTimeout=15000;readTimeout=15000
-        setRequestProperty("Authorization","Bearer $token")
         setRequestProperty("Accept","application/xml")
        }
        val code=conn.responseCode
