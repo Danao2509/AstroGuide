@@ -63,7 +63,7 @@ private fun metRow(json:JsonObject):WeatherRow {
  }.getOrNull()}?.minByOrNull{it.second}?.first
  val d=runCatching{selected?.getAsJsonObject("data")?.getAsJsonObject("instant")?.getAsJsonObject("details")}.getOrNull()
  val rain=runCatching{selected?.getAsJsonObject("data")?.getAsJsonObject("next_1_hours")?.getAsJsonObject("details")}.getOrNull()
- val time=runCatching{Instant.parse(selected?.get("time")?.asString).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))}.getOrNull().orEmpty()
+ val time=runCatching{Instant.parse(selected?.get("time")?.asString ?: "").atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))}.getOrNull().orEmpty()
  return WeatherRow("MET Norway",d?.get("cloud_area_fraction")?.asDouble?.roundToInt(),d?.get("relative_humidity")?.asDouble?.roundToInt(),d?.get("wind_speed")?.asDouble,rain?.get("probability_of_precipitation")?.asDouble?.roundToInt(),time)
 }
 
