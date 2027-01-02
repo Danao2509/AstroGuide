@@ -263,7 +263,11 @@ fun HomeScreen(onStartSession: () -> Unit = {}) {
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (forecast.isNotEmpty()) {
-            Text("PRÉVISIONS HEURE PAR HEURE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                Text("PRÉVISIONS HEURE PAR HEURE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                Text("Source : Open-Meteo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            Text("Modèle automatique Best Match : sélection du modèle le plus adapté à la position et aux données disponibles.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Slider(value = selectedIndex.toFloat(), onValueChange = { selectedIndex = it.toInt().coerceIn(0, forecast.lastIndex) }, valueRange = 0f..forecast.lastIndex.coerceAtLeast(1).toFloat(), steps = (forecast.size - 2).coerceAtLeast(0))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 forecast.forEachIndexed { index, hour ->
