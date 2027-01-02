@@ -43,7 +43,7 @@ private val THEME_KEY=stringPreferencesKey("theme")
  val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
   notificationsAllowed = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
  }
- LaunchedEffect(Unit) { selected=context.settingsStore.data.first()[THEME_KEY] ?: "blue"; onThemeChanged(selected); mfToken=if(MeteoFranceTokenStore.read(context)!=null) "••••••••••••" else "" }
+ LaunchedEffect(Unit) { selected=context.settingsStore.data.first()[THEME_KEY] ?: "blue"; onThemeChanged(selected); mfToken=MeteoFranceTokenStore.read(context).orEmpty() }
  val choices=listOf("blue" to "Bleu nuit","violet" to "Violet spatial","green" to "Vert profond","red" to "Rouge nuit")
  Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
   Text("Paramètres",style=MaterialTheme.typography.headlineMedium)
@@ -57,16 +57,15 @@ private val THEME_KEY=stringPreferencesKey("theme")
   Divider()
   Text("MÉTÉO-FRANCE AROME PI",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary)
   Text("Enregistre ici le jeton API Météo-France. Il sera chiffré localement sur cet appareil et ne sera pas envoyé dans le dépôt GitHub.",style=MaterialTheme.typography.bodySmall)
-  OutlinedTextField(value=mfToken,onValueChange={mfToken=it},modifier=Modifier.fillMaxWidth(),label={Text("Jeton API Météo-France")},singleLine=true,visualTransformation=VisualTransformation.None,trailingIcon={IconButton(onClick={showToken=!showToken}){Icon(if(showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,contentDescription=if(showToken)"Masquer" else "Afficher")}})
+  OutlinedTextField(value=mfToken,onValueChange={mfToken=it},modifier=Modifier.fillMaxWidth(),label={Text("Jeton API Météo-France")},singleLine=true,visualTransformation=if(showToken) VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={IconButton(onClick={showToken=!showToken}){Icon(if(showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,contentDescription=if(showToken)"Masquer" else "Afficher")}})
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
    Button(onClick={
-    if(mfToken.startsWith("••••")){mfStatus="Jeton déjà enregistré";return@Button}
-    if(mfToken.isBlank()){MeteoFranceTokenStore.clear(context);mfStatus="Jeton supprimé"}else{MeteoFranceTokenStore.save(context,mfToken.trim());mfToken="••••••••••••";mfStatus="Jeton enregistré et chiffré"}
+    if(mfToken.isBlank()){MeteoFranceTokenStore.clear(context);mfStatus="Jeton supprimé"}else{MeteoFranceTokenStore.save(context,mfToken.trim());mfToken=mfToken.trim();mfStatus="Jeton enregistré et chiffré sur cet appareil."}
    },modifier=Modifier.weight(1f)){Text("Enregistrer")}
    OutlinedButton(onClick={
     scope.launch{
      testingMf=true;mfStatus="Test de connexion…"
-     val token=if(mfToken.startsWith("••••"))MeteoFranceTokenStore.read(context) else mfToken.trim()
+     val token=mfToken.trim().ifBlank { MeteoFranceTokenStore.read(context).orEmpty() }
      mfStatus=withContext(Dispatchers.IO){
       if(token.isNullOrBlank()) "Saisis d'abord ton jeton."
       else try{
