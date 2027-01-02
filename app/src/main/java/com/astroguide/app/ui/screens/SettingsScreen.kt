@@ -36,7 +36,7 @@ private val THEME_KEY=stringPreferencesKey("theme")
  val context=LocalContext.current; val scope=rememberCoroutineScope()
  var selected by remember { mutableStateOf("blue") }
  var mfToken by remember { mutableStateOf("") }
- var showToken by remember { mutableStateOf(false) }
+ var showToken by remember { mutableStateOf(true) }
  var mfStatus by remember { mutableStateOf("Clé non testée") }
  var testingMf by remember { mutableStateOf(false) }
  var notificationsAllowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled() && (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) }
@@ -57,7 +57,7 @@ private val THEME_KEY=stringPreferencesKey("theme")
   Divider()
   Text("MÉTÉO-FRANCE AROME PI",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary)
   Text("Enregistre ici le jeton API Météo-France. Il sera chiffré localement sur cet appareil et ne sera pas envoyé dans le dépôt GitHub.",style=MaterialTheme.typography.bodySmall)
-  OutlinedTextField(value=mfToken,onValueChange={mfToken=it},modifier=Modifier.fillMaxWidth(),label={Text("Jeton API Météo-France")},singleLine=true,visualTransformation=if(showToken) VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={IconButton(onClick={showToken=!showToken}){Icon(if(showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,contentDescription=if(showToken)"Masquer" else "Afficher")}})
+  OutlinedTextField(value=mfToken,onValueChange={mfToken=it},modifier=Modifier.fillMaxWidth(),label={Text("Jeton API Météo-France")},singleLine=true,visualTransformation=VisualTransformation.None,trailingIcon={IconButton(onClick={showToken=!showToken}){Icon(if(showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,contentDescription=if(showToken)"Masquer" else "Afficher")}})
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
    Button(onClick={
     if(mfToken.startsWith("••••")){mfStatus="Jeton déjà enregistré";return@Button}
