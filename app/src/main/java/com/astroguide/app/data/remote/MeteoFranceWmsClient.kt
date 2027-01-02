@@ -49,11 +49,16 @@ object MeteoFranceWmsClient {
    }
    referenceText=tag?.groupValues?.get(2)?.trim()
   }
-  val reference=referenceText?.split(',')?.firstOrNull()?.trim()
+  val references=referenceText?.let{expandTimes(it)}.orEmpty()
+  val reference=references.maxOrNull()
    ?:throw IllegalStateException("Date de référence AROME PI absente des capacités WMS.")
   val raw=timeText?:throw IllegalStateException("Échéances AROME PI absentes des capacités WMS.")
-  val times=expandTimes(raw)
-  if(times.isEmpty())throw IllegalStateException("Format des échéances WMS non reconnu.")
+  val start=Instant.parse(reference)
+  val end=start.plus(Duration.ofMinutes(360))
+  val times=expandTimes(raw).filter{value->
+   runCatching{val instant=Instant.parse(value);!instant.isBefore(start)&&!instant.isAfter(end)}.getOrDefault(false)
+  }.distinct().sorted()
+  if(times.isEmpty())throw IllegalStateException("Aucune échéance entre le lancement du modèle et +6 h. Référence : $reference")
   return Triple(layer,reference,times)
  }
  private fun expandTimes(raw:String):List<String>{
