@@ -1,5 +1,7 @@
 package com.astroguide.app.ui.screens
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -45,7 +47,7 @@ private val THEME_KEY=stringPreferencesKey("theme")
  }
  LaunchedEffect(Unit) { selected=context.settingsStore.data.first()[THEME_KEY] ?: "blue"; onThemeChanged(selected); mfToken=MeteoFranceTokenStore.read(context).orEmpty() }
  val choices=listOf("blue" to "Bleu nuit","violet" to "Violet spatial","green" to "Vert profond","red" to "Rouge nuit")
- Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
   Text("Paramètres",style=MaterialTheme.typography.headlineMedium)
   Text("Personnalise l'apparence d'AstroGuide.")
   Text("THÈME DE L'APPLICATION",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary)
@@ -57,29 +59,56 @@ private val THEME_KEY=stringPreferencesKey("theme")
   Divider()
   Text("MÉTÉO-FRANCE AROME PI",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary)
   Text("Enregistre ici le jeton API Météo-France. Il sera chiffré localement sur cet appareil et ne sera pas envoyé dans le dépôt GitHub.",style=MaterialTheme.typography.bodySmall)
-  OutlinedTextField(value=mfToken,onValueChange={mfToken=it},modifier=Modifier.fillMaxWidth(),label={Text("Jeton API Météo-France")},singleLine=true,visualTransformation=if(showToken) VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={IconButton(onClick={showToken=!showToken}){Icon(if(showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,contentDescription=if(showToken)"Masquer" else "Afficher")}})
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-   Button(onClick={
-    if(mfToken.isBlank()){MeteoFranceTokenStore.clear(context);mfStatus="Jeton supprimé"}else{MeteoFranceTokenStore.save(context,mfToken.trim());mfToken=mfToken.trim();mfStatus="Jeton enregistré et chiffré sur cet appareil."}
-   },modifier=Modifier.weight(1f)){Text("Enregistrer")}
-   OutlinedButton(onClick={
+  OutlinedTextField(
+   value=mfToken,
+   onValueChange={mfToken=it;mfStatus="Modifications non enregistrées"},
+   modifier=Modifier.fillMaxWidth(),
+   label={Text("Jeton API Météo-France")},
+   placeholder={Text("Colle ici ton jeton API")},
+   singleLine=true,
+   visualTransformation=if(showToken) VisualTransformation.None else PasswordVisualTransformation(),
+   trailingIcon={IconButton(onClick={showToken=!showToken}){Icon(if(showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,contentDescription=if(showToken)"Masquer le jeton" else "Afficher le jeton")}}
+  )
+  Text("Le jeton est visible pendant la saisie. Appuie sur Enregistrer pour le conserver sur ce téléphone.",style=MaterialTheme.typography.bodySmall)
+  Button(
+   onClick={
+    val value=mfToken.trim()
+    if(value.isBlank()){mfStatus="Aucun jeton saisi : rien à enregistrer."}
+    else {MeteoFranceTokenStore.save(context,value);mfToken=value;mfStatus="Jeton enregistré sur ce téléphone. Il reste à vérifier sa validité."}
+   },
+   enabled=mfToken.isNotBlank(),
+   modifier=Modifier.fillMaxWidth()
+  ){Text("Enregistrer le jeton")}
+  OutlinedButton(
+   onClick={
     scope.launch{
-     testingMf=true;mfStatus="Test de connexion…"
-     val token=mfToken.trim().ifBlank { MeteoFranceTokenStore.read(context).orEmpty() }
+     testingMf=true
+     val value=mfToken.trim()
+     if(value.isNotBlank()) MeteoFranceTokenStore.save(context,value)
+     mfStatus="Vérification de la clé auprès de Météo-France…"
+     val token=value.ifBlank { MeteoFranceTokenStore.read(context).orEmpty() }
      mfStatus=withContext(Dispatchers.IO){
-      if(token.isNullOrBlank()) "Saisis d'abord ton jeton."
+      if(token.isBlank()) "Aucun jeton enregistré. Colle ton jeton puis appuie sur Enregistrer."
       else try{
        val url=URL("https://public-api.meteofrance.fr/public/aromepi/1.0/wms/MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WMS/GetCapabilities?service=WMS&request=GetCapabilities")
-       val conn=(url.openConnection() as HttpURLConnection).apply{requestMethod="GET";connectTimeout=12000;readTimeout=12000;setRequestProperty("Authorization","Bearer $token")}
-       val code=conn.responseCode;conn.disconnect()
-       if(code in 200..299) "Connexion Météo-France réussie (HTTP $code)." else "Réponse Météo-France : HTTP $code. Vérifie la souscription et le jeton."
-      }catch(ex:Exception){"Test impossible : "+ex.javaClass.simpleName+"."}
+       val conn=(url.openConnection() as HttpURLConnection).apply{
+        requestMethod="GET";connectTimeout=15000;readTimeout=15000
+        setRequestProperty("Authorization","Bearer $token")
+        setRequestProperty("Accept","application/xml")
+       }
+       val code=conn.responseCode
+       val detail=if(code in 200..299) "Le serveur a accepté le jeton (HTTP $code)." else "Le serveur répond HTTP $code. Vérifie le jeton, les droits et l'adresse du service."
+       conn.disconnect()
+       detail
+      }catch(ex:Exception){"Test impossible : ${ex.javaClass.simpleName}. Vérifie la connexion internet."}
      }
      testingMf=false
     }
-   },enabled=!testingMf,modifier=Modifier.weight(1f)){Text(if(testingMf)"Test…" else "Tester")}
-  }
-  Text(mfStatus,style=MaterialTheme.typography.bodySmall,color=if(mfStatus.contains("réussie")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
+   },
+   enabled=!testingMf,
+   modifier=Modifier.fillMaxWidth()
+  ){Text(if(testingMf)"Vérification en cours…" else "Vérifier la validité du jeton")}
+  Text(mfStatus,style=MaterialTheme.typography.bodyMedium,color=if(mfStatus.contains("accepté")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
   Divider()
   Text("NOTIFICATIONS ET RAPPELS",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.secondary)
   Text(if(notificationsAllowed) "Les notifications AstroGuide sont autorisées." else "Les notifications AstroGuide ne sont pas encore autorisées.")
