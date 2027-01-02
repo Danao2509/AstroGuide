@@ -10,12 +10,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebChromeClient
 import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +27,19 @@ import java.time.LocalDateTime
 import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+import com.astroguide.app.data.remote.MeteoFranceTokenStore
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 
 private interface WeatherCompareApi {
@@ -119,14 +129,8 @@ private fun metRow(json:JsonObject):WeatherRow {
   }}
   item{
    Text("Carte nuageuse animée",style=MaterialTheme.typography.titleLarge)
-   Text("Prévision de la couverture nuageuse centrée sur ta position. Zoom tactile et déplacement de la carte.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-   Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF081024))){
-    Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-     SatelliteMapPlayer(lat,lon,Modifier.fillMaxWidth().height(340.dp))
-     Text("Position : "+place.removePrefix("Lieu : "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurface)
-     Text("Centre : "+String.format("%.4f, %.4f",lat,lon)+" • Source : Windy.com • modèle météo ECMWF.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurface)
-    }
-   }
+   Text("Prévision AROME PI officielle de Météo-France, centrée sur ta position. Fais glisser la chronologie ou lance l’animation.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
+   MeteoFranceCloudAnimation(lat,lon,place,Modifier.fillMaxWidth().height(390.dp))
   }
   item{
    Text("À savoir",style=MaterialTheme.typography.titleMedium)
@@ -137,29 +141,71 @@ private fun metRow(json:JsonObject):WeatherRow {
 @Composable private fun MetricSmall(label:String,value:String){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(label,style=MaterialTheme.typography.labelSmall);Text(value,style=MaterialTheme.typography.titleSmall)}}
 
 
-
-@Composable private fun SatelliteMapPlayer(lat:Double,lon:Double,modifier:Modifier=Modifier) {
- AndroidView(modifier=modifier, factory={ctx->
-  WebView(ctx).apply {
-   settings.javaScriptEnabled=true
-   settings.domStorageEnabled=true
-   settings.loadsImagesAutomatically=true
-   settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-   settings.mediaPlaybackRequiresUserGesture=false
-   settings.useWideViewPort=true
-   settings.loadWithOverviewMode=true
-   webChromeClient=WebChromeClient()
-   webViewClient=object:WebViewClient(){
-    override fun onReceivedError(view:WebView,request:android.webkit.WebResourceRequest,error:android.webkit.WebResourceError){
-     super.onReceivedError(view,request,error)
-    }
-   }
-   setBackgroundColor(android.graphics.Color.rgb(8,16,36))
-   val url="https://embed.windy.com/embed2.html?lat=$lat&lon=$lon&detailLat=$lat&detailLon=$lon&width=900&height=650&zoom=8&level=surface&overlay=clouds&product=ecmwf&menu=&message=&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=default&metricTemp=default&radarRange=-1"
-   loadUrl(url)
+@Composable private fun MeteoFranceCloudAnimation(lat:Double,lon:Double,place:String,modifier:Modifier=Modifier){
+ val context=LocalContext.current
+ val scope=rememberCoroutineScope()
+ val token=remember{MeteoFranceTokenStore.read(context).orEmpty()}
+ var layer by remember{mutableStateOf<String?>(null)}
+ var reference by remember{mutableStateOf<String?>(null)}
+ var times by remember{mutableStateOf<List<String>>(emptyList())}
+ var index by remember{mutableIntStateOf(0)}
+ var bitmap by remember{mutableStateOf<android.graphics.Bitmap?>(null)}
+ var loading by remember{mutableStateOf(false)}
+ var playing by remember{mutableStateOf(false)}
+ var error by remember{mutableStateOf<String?>(null)}
+ var scale by remember{mutableFloatStateOf(1f)}
+ var panX by remember{mutableFloatStateOf(0f)}
+ var panY by remember{mutableFloatStateOf(0f)}
+ val transform=rememberTransformableState{zoom,pan,_->
+  scale=(scale*zoom).coerceIn(1f,6f);panX+=pan.x;panY+=pan.y
+ }
+ LaunchedEffect(token){
+  if(token.isBlank()){error="Ajoute d’abord ton jeton API dans Réglages > Météo-France.";return@LaunchedEffect}
+  loading=true;error=null
+  try{
+   val catalog=withContext(Dispatchers.IO){MeteoFranceWmsClient.catalog(token)}
+   layer=catalog.first;reference=catalog.second;times=catalog.third
+   if(times.isEmpty())error="Aucune échéance de prévision n’a été publiée dans GetCapabilities."
+  }catch(e:Exception){error="Impossible de lire les couches AROME PI : ${e.message ?: "erreur réseau"}"}
+  finally{loading=false}
+ }
+ LaunchedEffect(layer,reference,index,times){
+  val selectedLayer=layer;val selectedRef=reference
+  if(selectedLayer!=null&&selectedRef!=null&&times.getOrNull(index)!=null){
+   loading=true;error=null
+   try{
+    val bytes=withContext(Dispatchers.IO){MeteoFranceWmsClient.map(token,selectedLayer,selectedRef,times[index],lat,lon)}
+    val decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.size) ?: error("Météo-France n’a pas renvoyé une image PNG exploitable.")
+    bitmap=decoded
+   }catch(e:Exception){error="Carte AROME PI indisponible : ${e.message ?: "erreur réseau"}"}
+   finally{loading=false}
   }
- },update={view->
-  val url="https://embed.windy.com/embed2.html?lat=$lat&lon=$lon&detailLat=$lat&detailLon=$lon&width=900&height=650&zoom=8&level=surface&overlay=clouds&product=ecmwf&menu=&message=&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=default&metricTemp=default&radarRange=-1"
-  if(view.url!=url)view.loadUrl(url)
- })
+ }
+ LaunchedEffect(playing,times.size){
+  while(playing&&times.isNotEmpty()){delay(1200);index=(index+1)%times.size}
+ }
+ Card(modifier,colors=CardDefaults.cardColors(containerColor=Color(0xFF081024))){
+  Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Box(Modifier.fillMaxWidth().height(255.dp).transformable(transform),contentAlignment=Alignment.Center){
+    bitmap?.let{Image(it.asImageBitmap(),contentDescription="Carte de nébulosité AROME PI Météo-France",modifier=Modifier.fillMaxSize().graphicsLayer{scaleX=scale;scaleY=scale;translationX=panX;translationY=panY})}
+    if(bitmap==null&&!loading)Text("Carte AROME PI",color=Color.White)
+    Text("＋",color=Color.White,modifier=Modifier.align(Alignment.Center))
+    if(loading)CircularProgressIndicator(Modifier.align(Alignment.Center),color=Color.White)
+   }
+   if(times.isNotEmpty()){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     IconButton(onClick={playing=!playing}){Icon(if(playing)Icons.Default.Pause else Icons.Default.PlayArrow,contentDescription=if(playing)"Pause" else "Lecture",tint=Color.White)}
+     Text("+${index*15} min",color=Color.White,style=MaterialTheme.typography.titleMedium)
+     Spacer(Modifier.weight(1f))
+     Text("${index+1}/${times.size}",color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
+    }
+    Slider(value=index.toFloat(),onValueChange={playing=false;index=it.toInt().coerceIn(0,times.lastIndex)},valueRange=0f..times.lastIndex.toFloat(),steps=(times.size-2).coerceAtLeast(0))
+   }
+   Text("Position : "+place.removePrefix("Lieu : "),color=Color.White,style=MaterialTheme.typography.labelSmall)
+   Text("Source : Météo-France · AROME PI 0,01° · nébulosité",color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
+   error?.let{Text(it,color=Color(0xFFFFB4AB),style=MaterialTheme.typography.bodySmall)}
+   if(times.isEmpty()&&loading)Text("Lecture des échéances et couches disponibles…",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+   Text("Pince à deux doigts pour zoomer · glisse pour déplacer.",color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
+  }
+ }
 }
