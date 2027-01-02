@@ -29,6 +29,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 import com.astroguide.app.data.remote.MeteoFranceTokenStore
+import com.astroguide.app.data.remote.MeteoFranceWmsClient
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.rememberTransformableState
