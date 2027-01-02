@@ -26,31 +26,45 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Query
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 private interface WeatherCompareApi {
  @GET("v1/forecast") suspend fun forecast(@Query("latitude") lat:Double,@Query("longitude") lon:Double,@Query("hourly") hourly:String="cloud_cover,relative_humidity_2m,wind_speed_10m,precipitation_probability",@Query("forecast_days") days:Int=1,@Query("timezone") timezone:String="auto"):JsonObject
- @GET("v1/forecast") suspend fun arome(@Query("latitude") lat:Double,@Query("longitude") lon:Double,@Query("hourly") hourly:String="cloud_cover,relative_humidity_2m,wind_speed_10m,precipitation_probability",@Query("models") model:String="meteofrance_arome_france",@Query("forecast_days") days:Int=1,@Query("timezone") timezone:String="auto"):JsonObject
+ @GET("v1/forecast") suspend fun arome(@Query("latitude") lat:Double,@Query("longitude") lon:Double,@Query("hourly") hourly:String="cloud_cover,relative_humidity_2m,wind_speed_10m,precipitation_probability",@Query("models") model:String="meteofrance_arome_france_hd",@Query("forecast_days") days:Int=1,@Query("timezone") timezone:String="auto"):JsonObject
  companion object { fun create()=Retrofit.Builder().baseUrl("https://api.open-meteo.com/").addConverterFactory(GsonConverterFactory.create()).build().create(WeatherCompareApi::class.java) }
 }
 private interface MetNorwayApi {
  @GET("weatherapi/locationforecast/2.0/compact") suspend fun forecast(@Query("lat") lat:Double,@Query("lon") lon:Double,@Header("User-Agent") agent:String="AstroGuide/1.0 Android astronomy app"):JsonObject
  companion object { fun create()=Retrofit.Builder().baseUrl("https://api.met.no/").addConverterFactory(GsonConverterFactory.create()).build().create(MetNorwayApi::class.java) }
 }
-private data class WeatherRow(val name:String,val cloud:Int?,val humidity:Int?,val wind:Double?,val rain:Int?)
+private data class WeatherRow(val name:String,val cloud:Int?,val humidity:Int?,val wind:Double?,val rain:Int?,val forecastTime:String="")
 private fun JsonObject.valAt(key:String)=runCatching{get(key)?.takeIf{!it.isJsonNull}?.asDouble}.getOrNull()
 private fun openRow(json:JsonObject,name:String):WeatherRow {
  val h=runCatching{json.getAsJsonObject("hourly")}.getOrNull()
- fun v(k:String)=runCatching{h?.getAsJsonArray(k)?.firstOrNull()?.asDouble}.getOrNull()
- return WeatherRow(name,v("cloud_cover")?.roundToInt(),v("relative_humidity_2m")?.roundToInt(),v("wind_speed_10m"),v("precipitation_probability")?.roundToInt())
+ val times=runCatching{h?.getAsJsonArray("time")}.getOrNull()
+ val now=LocalDateTime.now()
+ val index=times?.mapIndexedNotNull{idx,value->
+  runCatching{idx to Duration.between(now,LocalDateTime.parse(value.asString)).abs().seconds}.getOrNull()
+ }?.minByOrNull{it.second}?.first ?: 0
+ fun v(k:String)=runCatching{h?.getAsJsonArray(k)?.get(index)?.takeUnless{it.isJsonNull}?.asDouble}.getOrNull()
+ val time=runCatching{times?.get(index)?.asString?.substringAfter('T')}.getOrNull().orEmpty()
+ return WeatherRow(name,v("cloud_cover")?.roundToInt(),v("relative_humidity_2m")?.roundToInt(),v("wind_speed_10m"),v("precipitation_probability")?.roundToInt(),time)
 }
 private fun metRow(json:JsonObject):WeatherRow {
- val first=runCatching{json.getAsJsonObject("properties").getAsJsonArray("timeseries")[0].asJsonObject}.getOrNull()
- val d=runCatching{first?.getAsJsonObject("data")?.getAsJsonObject("instant")?.getAsJsonObject("details")}.getOrNull()
- val rain=runCatching{first?.getAsJsonObject("data")?.getAsJsonObject("next_1_hours")?.getAsJsonObject("details")}.getOrNull()
- return WeatherRow("MET Norway",d?.get("cloud_area_fraction")?.asDouble?.roundToInt(),d?.get("relative_humidity")?.asDouble?.roundToInt(),d?.get("wind_speed")?.asDouble,rain?.get("probability_of_precipitation")?.asDouble?.roundToInt())
+ val series=runCatching{json.getAsJsonObject("properties").getAsJsonArray("timeseries")}.getOrNull()
+ val now=Instant.now()
+ val selected=series?.mapNotNull{item->runCatching{
+  val row=item.asJsonObject
+  row to kotlin.math.abs(Duration.between(now,Instant.parse(row.get("time").asString)).seconds)
+ }.getOrNull()}?.minByOrNull{it.second}?.first
+ val d=runCatching{selected?.getAsJsonObject("data")?.getAsJsonObject("instant")?.getAsJsonObject("details")}.getOrNull()
+ val rain=runCatching{selected?.getAsJsonObject("data")?.getAsJsonObject("next_1_hours")?.getAsJsonObject("details")}.getOrNull()
+ val time=runCatching{Instant.parse(selected?.get("time")?.asString).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))}.getOrNull().orEmpty()
+ return WeatherRow("MET Norway",d?.get("cloud_area_fraction")?.asDouble?.roundToInt(),d?.get("relative_humidity")?.asDouble?.roundToInt(),d?.get("wind_speed")?.asDouble,rain?.get("probability_of_precipitation")?.asDouble?.roundToInt(),time)
 }
 
 @Composable fun WeatherComparisonScreen(onOpenSatellite:()->Unit = {}) {
@@ -85,7 +99,7 @@ private fun metRow(json:JsonObject):WeatherRow {
   item{
    Text("Comparateur météo",style=MaterialTheme.typography.headlineMedium)
    Text(place.removePrefix("Lieu : ")+" • "+String.format("%.3f, %.3f",lat,lon),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
-   Text("Prévisions comparées pour la même position.",style=MaterialTheme.typography.bodyMedium)
+   Text("Prévisions pour la même position et l’heure la plus proche de maintenant.",style=MaterialTheme.typography.bodyMedium)
    Button(onClick={refresh()},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(if(busy)"Actualisation…" else "↻ Actualiser les sources")}
    if(stamp.isNotBlank())Text("Mis à jour à "+stamp,style=MaterialTheme.typography.labelSmall)
    if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -94,6 +108,7 @@ private fun metRow(json:JsonObject):WeatherRow {
   items(rows.size){i->val r=rows[i];Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)){
    Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
     Text(r.name,style=MaterialTheme.typography.titleMedium)
+    Text("Échéance comparée : "+(r.forecastTime.ifBlank{"heure la plus proche"}),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
      MetricSmall("Nuages",r.cloud?.let{"$it %"}?:"—")
      MetricSmall("Humidité",r.humidity?.let{"$it %"}?:"—")
