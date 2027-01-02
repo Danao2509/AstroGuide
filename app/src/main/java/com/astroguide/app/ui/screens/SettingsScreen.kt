@@ -45,7 +45,7 @@ private val THEME_KEY=stringPreferencesKey("theme")
  val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
   notificationsAllowed = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
  }
- LaunchedEffect(Unit) { selected=context.settingsStore.data.first()[THEME_KEY] ?: "blue"; onThemeChanged(selected); mfToken=MeteoFranceTokenStore.read(context).orEmpty() }
+ LaunchedEffect(Unit) { selected=context.settingsStore.data.first()[THEME_KEY] ?: "blue"; onThemeChanged(selected); mfToken=MeteoFranceTokenStore.read(context).orEmpty(); if(mfToken.isNotBlank()) mfStatus="Jeton chargé : ${mfToken.length} caractères." }
  val choices=listOf("blue" to "Bleu nuit","violet" to "Violet spatial","green" to "Vert profond","red" to "Rouge nuit")
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
   Text("Paramètres",style=MaterialTheme.typography.headlineMedium)
@@ -69,12 +69,12 @@ private val THEME_KEY=stringPreferencesKey("theme")
    visualTransformation=if(showToken) VisualTransformation.None else PasswordVisualTransformation(),
    trailingIcon={IconButton(onClick={showToken=!showToken}){Icon(if(showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,contentDescription=if(showToken)"Masquer le jeton" else "Afficher le jeton")}}
   )
-  Text("Le jeton est visible pendant la saisie. Appuie sur Enregistrer pour le conserver sur ce téléphone.",style=MaterialTheme.typography.bodySmall)
+  Text("Caractères saisis : ${mfToken.length} · Aucun plafond de longueur n’est défini dans AstroGuide. Le champ défile horizontalement pour les jetons longs.",style=MaterialTheme.typography.bodySmall)
   Button(
    onClick={
     val value=mfToken.trim()
     if(value.isBlank()){mfStatus="Aucun jeton saisi : rien à enregistrer."}
-    else {MeteoFranceTokenStore.save(context,value);mfToken=value;mfStatus="Jeton enregistré sur ce téléphone. Il reste à vérifier sa validité."}
+    else {MeteoFranceTokenStore.save(context,value);mfToken=value;mfStatus="Jeton enregistré : ${value.length} caractères. Il reste à vérifier sa validité."}
    },
    enabled=mfToken.isNotBlank(),
    modifier=Modifier.fillMaxWidth()
